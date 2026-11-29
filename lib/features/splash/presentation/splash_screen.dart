@@ -6,12 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/app_language.dart';
 import '../../../core/data/client_profile.dart';
 import '../../../core/data/onboarding_controller.dart';
 import '../../auth/auth_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../l10n/i18n.dart';
+
+/// Próxima tela do cliente depois do splash (ou da escolha de idioma).
+/// O perfil local (nome+telefone) é OBRIGATÓRIO e vem ANTES do tour. Sem
+/// perfil → onboarding de perfil; com perfil → tour (só 1x) ou app.
+String clientStartPath(WidgetRef ref) {
+  final profile = ref.read(clientProfileProvider);
+  if (!profile.isComplete) return '/profile-onboarding';
+  return ref.read(onboardingProvider).seen ? '/home' : '/onboarding';
+}
 
 /// Splash: logo animado + tagline + barra de progresso; auto-avança em 2s.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -49,15 +59,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         context.go('/waiter');
         return;
       }
-      // Cliente: o perfil local (nome+telefone) é OBRIGATÓRIO e vem ANTES do
-      // tour. Sem perfil → onboarding de perfil; com perfil → tour (só 1x) ou app.
-      final profile = ref.read(clientProfileProvider);
-      if (!profile.isComplete) {
-        context.go('/profile-onboarding');
+      // Cliente: 1ª abertura → escolha do idioma; depois o fluxo normal.
+      if (!ref.read(appLanguageProvider.notifier).hasChosen) {
+        context.go('/language');
         return;
       }
-      final seen = ref.read(onboardingProvider).seen;
-      context.go(seen ? '/home' : '/onboarding');
+      context.go(clientStartPath(ref));
     });
   }
 

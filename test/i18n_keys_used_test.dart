@@ -15,7 +15,7 @@ void main() {
       final src = f.readAsStringSync();
       for (final m in [...re.allMatches(src), ...listRe.allMatches(src)]) {
         final key = m.group(1)!;
-        final isPlural = RegExp(r"trn\(\s*'" + RegExp.escape(key) + "'").hasMatch(src);
+        final isPlural = RegExp("trn\\(\\s*'${RegExp.escape(key)}'").hasMatch(src);
         final ok = isPlural ? I18n.lookup('$key.other') != null : I18n.lookup(key) != null;
         if (!ok) missing.add('${f.path}: $key');
       }

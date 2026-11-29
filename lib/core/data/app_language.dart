@@ -27,6 +27,23 @@ AppLanguage parseAppLanguage(String? code) {
   return AppLanguage.pt;
 }
 
+/// Sugestão inicial a partir do idioma do aparelho ('en-US' → en, 'es' → es;
+/// qualquer outro → português). Pura.
+AppLanguage languageFromDeviceCode(String? languageCode) {
+  switch (languageCode?.toLowerCase()) {
+    case 'en':
+      return AppLanguage.en;
+    case 'es':
+      return AppLanguage.es;
+    default:
+      return AppLanguage.pt;
+  }
+}
+
+/// Idioma sugerido pelo sistema do aparelho.
+AppLanguage deviceSuggestedLanguage() =>
+    languageFromDeviceCode(WidgetsBinding.instance.platformDispatcher.locale.languageCode);
+
 const kAppLanguagePrefKey = 'app_language';
 
 class AppLanguageController extends Notifier<AppLanguage> {
@@ -40,8 +57,22 @@ class AppLanguageController extends Notifier<AppLanguage> {
     }
   }
 
-  Future<void> set(AppLanguage lang) async {
-    if (lang == state) return;
+  /// O usuário já escolheu um idioma neste aparelho? Na 1ª abertura, não → o
+  /// app mostra a tela de escolha antes do perfil.
+  bool get hasChosen {
+    try {
+      return ref.read(sharedPrefsProvider).containsKey(kAppLanguagePrefKey);
+    } catch (_) {
+      return true; // sem SharedPreferences (testes): não interrompe o fluxo
+    }
+  }
+
+  /// Troca o idioma só na sessão (sem gravar) — usado na tela de escolha da
+  /// 1ª abertura enquanto o usuário não confirma.
+  void preview(AppLanguage lang) => state = lang;
+
+  Future<void> set(AppLanguage lang, {bool persistSame = false}) async {
+    if (lang == state && !persistSame) return;
     state = lang;
     try {
       await ref.read(sharedPrefsProvider).setString(kAppLanguagePrefKey, lang.code);

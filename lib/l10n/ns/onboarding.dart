@@ -16,7 +16,9 @@ const onboardingStrings = I18nNamespace(
     'profileNameRequired': 'Informe seu nome.',
     'profilePhoneInvalid': 'Informe um telefone válido (mín. 8 dígitos).',
     'profileTitle': 'Como podemos te chamar?',
-    'profileSubtitle': 'Nome e telefone só pra identificar seu pedido no balcão. Sem conta, sem senha.',  },
+    'langTitle': 'Escolha o idioma',
+    'profileSubtitle': 'Nome e telefone só pra identificar seu pedido no balcão. Sem conta, sem senha.',
+  },
   en: {
     'slide1Title': 'Scan and done',
     'slide1Desc': 'Point your camera at the table or umbrella QR and the menu opens right away — nothing to download, no waiting for a waiter.',
@@ -30,7 +32,9 @@ const onboardingStrings = I18nNamespace(
     'profileNameRequired': 'Enter your name.',
     'profilePhoneInvalid': 'Enter a valid phone number (min. 8 digits).',
     'profileTitle': 'What should we call you?',
-    'profileSubtitle': 'Name and phone just to identify your order at the counter. No account, no password.',  },
+    'langTitle': 'Choose your language',
+    'profileSubtitle': 'Name and phone just to identify your order at the counter. No account, no password.',
+  },
   es: {
     'slide1Title': 'Escanea y listo',
     'slide1Desc': 'Apunta la cámara al QR de la mesa o la sombrilla y el menú se abre al instante — sin descargar nada, sin esperar al mesero.',
@@ -44,5 +48,7 @@ const onboardingStrings = I18nNamespace(
     'profileNameRequired': 'Ingresa tu nombre.',
     'profilePhoneInvalid': 'Ingresa un teléfono válido (mín. 8 dígitos).',
     'profileTitle': '¿Cómo te llamamos?',
-    'profileSubtitle': 'Nombre y teléfono solo para identificar tu pedido en el mostrador. Sin cuenta, sin contraseña.',  },
+    'langTitle': 'Elige el idioma',
+    'profileSubtitle': 'Nombre y teléfono solo para identificar tu pedido en el mostrador. Sin cuenta, sin contraseña.',
+  },
 );

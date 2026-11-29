@@ -31,6 +31,7 @@ import '../../features/estab/presentation/estab_qr_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/login/presentation/login_screen.dart';
 import '../../features/menu/presentation/menu_screen.dart';
+import '../../features/onboarding/presentation/language_onboarding_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/profile_onboarding_screen.dart';
 import '../../features/pedidos/presentation/pedidos_screen.dart';
@@ -46,13 +47,13 @@ import '../../features/waiter/presentation/waiter_ready_screen.dart';
 import '../data/client_profile.dart';
 
 /// Rotas que exigem perfil local do cliente completo (nome + telefone).
-/// Fora dessa lista: splash, onboarding de perfil, login e as áreas de
+/// Fora dessa lista: splash, escolha de idioma, onboarding de perfil, login e as áreas de
 /// estabelecimento/admin/garçom (não passam pelo gate — o garçom não tem
 /// perfil local de cliente). A apresentação (tour) NÃO é isenta: o nome+telefone
 /// é obrigatório e vem ANTES do tour.
 bool _isClientGatedRoute(String location) {
   const openPrefixes = ['/estab', '/admin', '/waiter'];
-  const openPaths = ['/', '/profile-onboarding', '/login'];
+  const openPaths = ['/', '/language', '/profile-onboarding', '/login'];
   if (openPaths.contains(location)) return false;
   return !openPrefixes.any((p) => location.startsWith(p));
 }
@@ -116,6 +117,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/language',
+        builder: (context, state) => const LanguageOnboardingScreen(),
       ),
       GoRoute(
         path: '/profile-onboarding',
