@@ -61,12 +61,16 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
-            // R8 estava removendo classes que o MLKit/mobile_scanner carregam por
-            // reflexão → NullPointerException no start da câmera (scanner quebrado só
-            // no release). Sem regras de keep, desligar o shrink resolve. Correção de
-            // lançamento; depois dá pra religar com proguard-rules.pro adequado.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 ligado (aviso do Play: otimização de código DEX abaixo do limite).
+            // Antes ficava desligado porque removia classes do ML Kit/mobile_scanner
+            // (câmera quebrava só no release) — as regras de keep estão em
+            // proguard-rules.pro. Testar o scanner no release após mexer aqui.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
