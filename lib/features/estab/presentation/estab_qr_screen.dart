@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/models.dart';
 import '../../../core/data/public_api.dart';
@@ -87,6 +88,26 @@ class _EstabQrScreenState extends ConsumerState<EstabQrScreen> {
     if (r == null || !mounted) return;
     ref.invalidate(establishmentQrProvider);
     _toast(spotsBatchSummary(r.created, r.skipped));
+  }
+
+  /// Abre o display de mesa (mesmo layout do painel web) no navegador:
+  /// [mesa] null = todas as mesas (4 por A4). Lá dá pra personalizar,
+  /// imprimir ou salvar em PDF.
+  bool _opening = false;
+  Future<void> _print({String? mesa}) async {
+    if (_opening) return;
+    final token = ref.read(authProvider).token;
+    if (token == null) return;
+    setState(() => _opening = true);
+    try {
+      final url = await ref.read(publicApiProvider).qrPrintLink(token, mesa: mesa, lang: I18n.code);
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok) _toast(tr('estabOps.qrPrintError'));
+    } catch (_) {
+      _toast(tr('estabOps.qrPrintError'));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
   }
 
   Future<void> _delete(String id) async {
@@ -201,10 +222,13 @@ class _EstabQrScreenState extends ConsumerState<EstabQrScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        // Cadastro em lote: sequência (Mesa 1→30) ou lista colada.
-        Align(
-          alignment: Alignment.centerLeft,
-          child: GestureDetector(
+        // Cadastro em lote: sequência (Mesa 1→30) ou lista colada. Ao lado,
+        // impressão de todos os displays (4 por A4).
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+          GestureDetector(
             onTap: _addBatch,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -220,6 +244,28 @@ class _EstabQrScreenState extends ConsumerState<EstabQrScreen> {
               ),
             ),
           ),
+          if (spots.isNotEmpty)
+            GestureDetector(
+              onTap: () => _print(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.ink, width: 2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Symbols.print, size: 15, color: AppColors.ink),
+                    const SizedBox(width: 6),
+                    Text(context.tr('estabOps.printAll', {'n': spots.length}),
+                        style: AppText.body(size: 12.5, weight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
         if (spots.isEmpty)
@@ -290,7 +336,7 @@ class _EstabQrScreenState extends ConsumerState<EstabQrScreen> {
             children: [
               Expanded(
                 child: GestureDetector(
-                  onTap: () => _toast(tr('estabOps.qrPrintSoon')),
+                  onTap: () => _print(mesa: spot.label),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     alignment: Alignment.center,

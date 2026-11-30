@@ -540,6 +540,21 @@ class PublicApi {
     );
   }
 
+  /// Link temporário (30 min) da folha de displays de mesa (QR) — o mesmo
+  /// layout do painel web, aberto no navegador do celular (imprimir / PDF).
+  /// [CONTRACT] GET /establishment/qr-print-link?mesa=&lang= → `{url}`.
+  /// `mesa` null = todas as mesas.
+  Future<String> qrPrintLink(String token, {String? mesa, String lang = 'pt'}) async {
+    final r = await _dio.get<Map<String, dynamic>>(
+      '/establishment/qr-print-link',
+      queryParameters: {'lang': lang, 'mesa': ?mesa},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final url = r.data?['url'];
+    if (url is! String || url.isEmpty) throw StateError('qr-print-link sem url');
+    return url;
+  }
+
   /// Cadastro de mesas/pontos EM LOTE ("Adicionar várias").
   /// [CONTRACT] POST /establishment/spots/batch `{labels}` →
   /// `{ok, created, skipped, spots}` — `skipped` = nomes que já existiam.
