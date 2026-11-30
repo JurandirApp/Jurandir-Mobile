@@ -4,6 +4,8 @@ import '../i18n.dart';
 const checkoutStrings = I18nNamespace(
   'checkout',
   pt: {
+    'kitchenDialogBody': 'Os itens da cozinha do seu pedido podem não ser preparados agora.',
+    'kitchenDialogTitle': 'A cozinha está fechada',
     'orderNotFound': 'Pedido não encontrado.',
     'orderCode': 'Pedido {code}',
     'amount': 'Valor',
@@ -119,7 +121,7 @@ const checkoutStrings = I18nNamespace(
     'tableNotChosen': 'Mesa: ainda não escolhida',
     'tableValue': 'Mesa: {table}',
     'seeTables': 'Ver mesas',
-    'kitchenBlockedItems': 'Estes itens não podem ser pedidos agora: {names}.',
+    'kitchenBlockedItems': 'Estes itens podem não ser preparados agora: {names}. Você ainda pode pagar.',
     'removeFoodFromOrder': 'Tirar a comida do pedido',
     'subtotal': 'Subtotal',
     'jurandirFee': 'Taxa Jurandir',
@@ -158,6 +160,8 @@ const checkoutStrings = I18nNamespace(
     'closedDialogYes': 'Sim, continuar',
   },
   en: {
+    'kitchenDialogBody': 'The kitchen items in your order may not be prepared right now.',
+    'kitchenDialogTitle': 'The kitchen is closed',
     'orderNotFound': 'Order not found.',
     'orderCode': 'Order {code}',
     'amount': 'Amount',
@@ -273,7 +277,7 @@ const checkoutStrings = I18nNamespace(
     'tableNotChosen': 'Table: not chosen yet',
     'tableValue': 'Table: {table}',
     'seeTables': 'See tables',
-    'kitchenBlockedItems': 'These items can\'t be ordered right now: {names}.',
+    'kitchenBlockedItems': 'These items may not be prepared right now: {names}. You can still pay.',
     'removeFoodFromOrder': 'Remove food from order',
     'subtotal': 'Subtotal',
     'jurandirFee': 'Jurandir fee',
@@ -312,6 +316,8 @@ const checkoutStrings = I18nNamespace(
     'closedDialogYes': 'Yes, continue',
   },
   es: {
+    'kitchenDialogBody': 'Los productos de cocina de tu pedido pueden no prepararse ahora.',
+    'kitchenDialogTitle': 'La cocina está cerrada',
     'orderNotFound': 'Pedido no encontrado.',
     'orderCode': 'Pedido {code}',
     'amount': 'Monto',
@@ -427,7 +433,7 @@ const checkoutStrings = I18nNamespace(
     'tableNotChosen': 'Mesa: aún no elegida',
     'tableValue': 'Mesa: {table}',
     'seeTables': 'Ver mesas',
-    'kitchenBlockedItems': 'Estos productos no se pueden pedir ahora: {names}.',
+    'kitchenBlockedItems': 'Estos productos pueden no prepararse ahora: {names}. Igual puedes pagar.',
     'removeFoodFromOrder': 'Quitar la comida del pedido',
     'subtotal': 'Subtotal',
     'jurandirFee': 'Tarifa Jurandir',

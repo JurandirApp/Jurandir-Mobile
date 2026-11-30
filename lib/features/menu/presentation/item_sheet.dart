@@ -322,20 +322,31 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
   }
 
   Widget _confirmBtn() {
-    // Editar uma linha que já está no carrinho continua liberado (o checkout
-    // é quem barra); adicionar item de cozinha fechada, não.
-    final closed = _isEdit ? null : _blockedKitchen();
-    if (closed != null) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(color: AppColors.inkA(0.12), borderRadius: BorderRadius.circular(999)),
-        child: Center(
-          child: Text(closed.closedLabel,
-              style: AppText.body(size: 15, weight: FontWeight.w800, color: AppColors.inkA(0.6))),
+    // Cozinha fechada: o item continua pedível — só mostra o aviso acima do botão.
+    final closed = _blockedKitchen();
+    final btn = _addButton();
+    if (closed == null) return btn;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Icon(Symbols.skillet, size: 16, color: Color(0xFFB91C1C)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('${closed.closedLabel} — ${context.tr('menu.kitchenItemWarn')}',
+                  style: AppText.body(size: 12, weight: FontWeight.w800, color: const Color(0xFFB91C1C))),
+            ),
+          ],
         ),
-      );
-    }
+        const SizedBox(height: 8),
+        btn,
+      ],
+    );
+  }
+
+  Widget _addButton() {
     final label = _isEdit ? context.tr('menu.save') : context.tr('menu.add');
     final enabled = _valid;
     return SizedBox(

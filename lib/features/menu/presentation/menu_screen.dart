@@ -299,27 +299,29 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     );
   }
 
-  /// Faixa no topo da lista: cozinha fechada (bebidas seguem disponíveis).
+  /// Faixa no topo da lista: cozinha fechada — aviso forte, sem bloquear
+  /// (dá pra pedir e pagar; o checkout pede confirmação).
   Widget _kitchenBanner(KitchenStatus kitchen) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.duneA(0.45),
+        color: const Color(0xFFB91C1C),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.inkA(0.15)),
+        border: Border.all(color: AppColors.ink, width: 2),
       ),
       child: Row(
         children: [
-          Icon(Symbols.skillet, size: 20, color: AppColors.inkA(0.7)),
+          const Icon(Symbols.skillet, size: 22, color: Colors.white),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(kitchen.closedLabel, style: AppText.body(size: 13, weight: FontWeight.w800)),
+                Text(kitchen.closedLabel.toUpperCase(),
+                    style: AppText.body(size: 13, weight: FontWeight.w900, color: Colors.white)),
                 const SizedBox(height: 2),
                 Text(context.tr('menu.kitchenBannerHint'),
-                    style: AppText.body(size: 11, weight: FontWeight.w600, color: AppColors.inkA(0.55))),
+                    style: AppText.body(size: 11, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9))),
               ],
             ),
           ),
@@ -334,8 +336,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: () => showItemSheet(context, m, slug: slug),
       child: Opacity(
-      // Item de cozinha com a cozinha fechada: apagado, mas ainda abre o detalhe.
-      opacity: blocked ? 0.6 : 1,
+      // Item de cozinha com a cozinha fechada: continua pedível (só o aviso).
+      opacity: 1,
       child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -401,20 +403,14 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     kitchen.closedLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.body(size: 10, weight: FontWeight.w800, color: AppColors.inkA(0.6)),
+                    style: AppText.body(size: 10, weight: FontWeight.w800, color: const Color(0xFFB91C1C)),
                   ),
                 ],
               ],
             ),
           ),
           const SizedBox(width: 12),
-          if (blocked && qty == 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: AppColors.inkA(0.1), borderRadius: BorderRadius.circular(999)),
-              child: Text(context.tr('menu.kitchenClosedChip'), style: AppText.body(size: 11, weight: FontWeight.w800, color: AppColors.inkA(0.6))),
-            )
-          else if (qty == 0)
+          if (qty == 0)
             _circleBtn(36, AppColors.coral, Symbols.add, Colors.white,
                 () => m.hasGroups
                     ? showItemSheet(context, m, slug: slug)
@@ -432,10 +428,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     style: AppText.body(size: 14, weight: FontWeight.w800),
                   ),
                 ),
-                // Cozinha fechada: só deixa tirar, não somar.
-                blocked
-                    ? _circleBtn(30, AppColors.inkA(0.15), Symbols.add, Colors.white, () {})
-                    : _circleBtn(30, AppColors.coral, Symbols.add, Colors.white, () => ctrl.addSimple(m)),
+                _circleBtn(30, AppColors.coral, Symbols.add, Colors.white, () => ctrl.addSimple(m)),
               ],
             )
           else

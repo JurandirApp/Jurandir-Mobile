@@ -4,10 +4,11 @@ import '../i18n.dart';
 const menuStrings = I18nNamespace(
   'menu',
   pt: {
+    'kitchenItemWarn': 'pode não ser preparado agora.',
     'all': 'Todos',
     'comingSoon': 'Cardápio em breve por aqui.',
     'closedBannerHint': 'Dá pra ver o cardápio, mas os pedidos só são aceitos com o bar aberto.',
-    'kitchenBannerHint': 'Pratos e porções indisponíveis agora. Bebidas seguem normais.',
+    'kitchenBannerHint': 'Os pratos podem não ser preparados agora. Você ainda pode pedir e pagar — bebidas seguem normais.',
     'kitchenClosedChip': 'Fechada',
     'loadError': 'Não foi possível carregar o cardápio.',
     'checkConnection': 'Verifique sua conexão e tente de novo.',
@@ -24,10 +25,11 @@ const menuStrings = I18nNamespace(
     'closedBannerSub': 'Fora do horário de funcionamento. O pedido pode não ser atendido agora.',
   },
   en: {
+    'kitchenItemWarn': 'may not be prepared right now.',
     'all': 'All',
     'comingSoon': 'Menu coming soon.',
     'closedBannerHint': 'You can browse the menu, but orders are only accepted while the bar is open.',
-    'kitchenBannerHint': 'Food and sharing plates unavailable right now. Drinks are still available.',
+    'kitchenBannerHint': 'Dishes may not be prepared right now. You can still order and pay — drinks are served as usual.',
     'kitchenClosedChip': 'Closed',
     'loadError': "Couldn't load the menu.",
     'checkConnection': 'Check your connection and try again.',
@@ -44,10 +46,11 @@ const menuStrings = I18nNamespace(
     'closedBannerSub': 'Outside business hours. Your order may not be served right now.',
   },
   es: {
+    'kitchenItemWarn': 'puede no prepararse ahora.',
     'all': 'Todos',
     'comingSoon': 'Menú disponible pronto.',
     'closedBannerHint': 'Puedes ver el menú, pero los pedidos solo se aceptan con el bar abierto.',
-    'kitchenBannerHint': 'Platos y porciones no disponibles ahora. Las bebidas siguen disponibles.',
+    'kitchenBannerHint': 'Los platos pueden no prepararse ahora. Igual puedes pedir y pagar — las bebidas siguen normales.',
     'kitchenClosedChip': 'Cerrada',
     'loadError': 'No se pudo cargar el menú.',
     'checkConnection': 'Revisa tu conexión e intenta de nuevo.',

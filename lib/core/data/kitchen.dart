@@ -1,10 +1,10 @@
 // Horário da cozinha — regras puras (testáveis) do lado do app.
 //
-// Decisão do produto: fora do horário da cozinha, itens de COMIDA (marcados
-// `kitchen` pelo servidor) ficam indisponíveis ("Cozinha fechada"); bebidas e o
-// resto do cardápio seguem normais. O servidor é a autoridade: calcula
-// `kitchenOpenNow` e rejeita o pedido com `error: 'kitchenClosed'` se mesmo
-// assim chegar item de cozinha fora do horário.
+// Decisão do produto (nov/2026): fora do horário da cozinha os itens de
+// COMIDA (marcados `kitchen` pelo servidor) continuam pedíveis — o app só
+// AVISA bem claro (faixa vermelha no cardápio, aviso no item e no checkout) e
+// pede confirmação antes de pagar. Servidor novo não recusa mais; o tratamento
+// do erro `kitchenClosed` fica só por compatibilidade com servidor antigo.
 //
 // Compatibilidade: servidor antigo não manda os campos → cozinha sempre aberta
 // e nenhum item é de cozinha (comportamento de antes).
@@ -84,11 +84,11 @@ class MenuData {
   }
 }
 
-/// O item não pode ser pedido agora? (é de cozinha e a cozinha está fechada).
+/// O item é de cozinha e a cozinha está fechada (mostra aviso; não bloqueia).
 bool itemBlockedByKitchen(MenuItem item, KitchenStatus kitchen) =>
     item.kitchen && !kitchen.openNow;
 
-/// Itens do carrinho que a cozinha fechada impede (vazio = pode seguir).
+/// Itens do carrinho afetados pela cozinha fechada (vazio = sem aviso).
 List<MenuItem> kitchenBlockedItems(Iterable<MenuItem> items, KitchenStatus kitchen) =>
     kitchen.openNow ? const [] : items.where((i) => i.kitchen).toList();
 

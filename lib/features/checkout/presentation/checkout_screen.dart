@@ -1069,18 +1069,51 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Slug do bar do carrinho (mesma regra do [_cartEst]).
   String? get _cartSlug => ref.read(cartEstablishmentProvider) ?? ref.read(selectedSlugProvider);
 
+  /// Cliente já confirmou "continuar com a cozinha fechada" nesta tela.
+  bool _kitchenAck = false;
+
   /// Se o carrinho tem comida, confere a cozinha com o dado FRESCO do
   /// [_preChargeGates] (o cardápio pode ter sido carregado antes do
-  /// fechamento); sem ele, o último status conhecido. Fechada → avisa e
-  /// devolve false.
+  /// fechamento); sem ele, o último status conhecido. Fechada → NÃO bloqueia:
+  /// pergunta se quer continuar com o pagamento (uma vez por tela). Se o bar
+  /// inteiro está fechado e o cliente já confirmou, não pergunta de novo.
   Future<bool> _kitchenGate(KitchenStatus? fresh) async {
     final slug = _cartSlug;
     final items = ref.read(cartProvider.notifier).lines.map((l) => l.item).toList();
     if (slug == null || !items.any((i) => i.kitchen)) return true;
     final KitchenStatus kitchen = fresh ?? ref.read(kitchenStatusProvider(slug));
-    if (kitchenBlockedItems(items, kitchen).isEmpty) return true;
-    await _showKitchenClosed(kitchen);
-    return false;
+    if (kitchenBlockedItems(items, kitchen).isEmpty || _kitchenAck || _closedAck) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.canvas,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: const Icon(Symbols.skillet, size: 34, color: Color(0xFFB91C1C)),
+        title: Text(context.tr('checkout.kitchenDialogTitle'),
+            textAlign: TextAlign.center, style: AppText.display(size: 19, letterSpacing: -0.3)),
+        content: Text(
+            '${context.tr('checkout.kitchenDialogBody')}'
+            '${kitchen.nextOpenLabel == null ? '' : ' (${kitchen.nextOpenLabel})'}\n\n'
+            '${context.tr('checkout.closedDialogAsk')}',
+            style: AppText.body(size: 14, weight: FontWeight.w600, color: AppColors.inkA(0.7))),
+        actionsAlignment: MainAxisAlignment.spaceBetween,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(context.tr('checkout.closedDialogBack'),
+                style: AppText.body(size: 14, weight: FontWeight.w700, color: AppColors.inkA(0.6))),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.coral),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(context.tr('checkout.closedDialogYes'),
+                style: AppText.body(size: 14, weight: FontWeight.w800, color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _kitchenAck = true;
+    return ok == true;
   }
 
   /// Erro ao criar o pedido: se for o `kitchenClosed` do servidor, atualiza o
@@ -1206,8 +1239,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       payLabel = context.tr('checkout.payValue', {'value': money(grand)});
       payBg = canPay ? AppColors.coral : AppColors.inkA(0.25);
     }
-    // Cozinha fechada: botão apagado (tocar ainda reconfere e mostra o aviso).
-    final payBgFinal = kitchenBlocked.isEmpty ? payBg : AppColors.inkA(0.25);
+    // Cozinha fechada: o botão segue normal (o aviso fica na tela e o pagar
+    // pede confirmação).
+    final payBgFinal = payBg;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -1372,20 +1406,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.coral.withValues(alpha: 0.12),
+        color: const Color(0xFFB91C1C).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.coralDeep, width: 1.5),
+        border: Border.all(color: const Color(0xFFB91C1C), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Symbols.skillet, size: 18, color: AppColors.coralDeep),
+              const Icon(Symbols.skillet, size: 18, color: Color(0xFFB91C1C)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(kitchen.closedLabel,
-                    style: AppText.body(size: 14, weight: FontWeight.w800, color: AppColors.coralDeep)),
+                child: Text(kitchen.closedLabel.toUpperCase(),
+                    style: AppText.body(size: 14, weight: FontWeight.w900, color: const Color(0xFFB91C1C))),
               ),
             ],
           ),
