@@ -60,7 +60,8 @@ jobs:
           BID_JSON=$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --platform IOS --json --private-key=@file:"$RUNNER_TEMP/asc_key_cap.p8")
           BID=$(printf '%s' "$BID_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["id"])')
           echo "Bundle ID resource: $BID"
-          app-store-connect bundle-ids enable-capabilities "$BID" --capability ASSOCIATED_DOMAINS --private-key=@file:"$RUNNER_TEMP/asc_key_cap.p8" || echo "Associated Domains já estava ligada (ou a API recusou) — seguindo."
+          # O nome da capability no CLI é o legível ("Associated Domains").
+          app-store-connect bundle-ids enable-capabilities "$BID" --capability "Associated Domains" --private-key=@file:"$RUNNER_TEMP/asc_key_cap.p8" || echo "Associated Domains já estava ligada (ou a API recusou) — seguindo."
 
       - name: Cria/baixa certificado + perfil (App Store Connect)
         run: |
@@ -74,6 +75,27 @@ jobs:
             --private-key=@file:"$RUNNER_TEMP/asc_key.p8" \
             --certificate-key=@file:"$RUNNER_TEMP/cert_key.pem" \
             --create
+          # Perfil antigo (de antes de ligar Associated Domains) não tem o direito
+          # applinks → apaga e gera um novo (só quando falta; depois fica estável).
+          PROFILES_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          STALE=0
+          for f in "$PROFILES_DIR"/IOS_APP_STORE_*.mobileprovision; do
+            [ -e "$f" ] || continue
+            if ! security cms -D -i "$f" | grep -q "com.apple.developer.associated-domains"; then
+              PID=$(basename "$f" | cut -d_ -f4)
+              echo "Perfil $PID sem Associated Domains — apagando pra gerar outro."
+              app-store-connect profiles delete "$PID" --private-key=@file:"$RUNNER_TEMP/asc_key.p8" || true
+              rm -f "$f"
+              STALE=1
+            fi
+          done
+          if [ "$STALE" = 1 ]; then
+            app-store-connect fetch-signing-files "$BUNDLE_ID" \
+              --type IOS_APP_STORE \
+              --private-key=@file:"$RUNNER_TEMP/asc_key.p8" \
+              --certificate-key=@file:"$RUNNER_TEMP/cert_key.pem" \
+              --create
+          fi
 
       - name: Instala o certificado no keychain
         run: keychain add-certificates
