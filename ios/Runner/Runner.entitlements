@@ -12,6 +12,13 @@
 		<string>merchant.br.app.jurandir</string>
 		<string>merchant.br.app.jurandir.tuna</string>
 	</array>
+	<!-- Universal Links: o QR da mesa (https://jurandir.app.br/<bar>?local=…)
+	     abre direto no app. O site publica o apple-app-site-association; a
+	     capability "Associated Domains" do App ID é ligada pelo workflow. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:jurandir.app.br</string>
+	</array>
 	<key>aps-environment</key>
 	<string>production</string>
 </dict>

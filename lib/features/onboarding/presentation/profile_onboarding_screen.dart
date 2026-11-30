@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/data/client_profile.dart';
 import '../../../core/data/onboarding_controller.dart';
+import '../../../core/deeplink/menu_link.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_button.dart';
@@ -70,7 +71,8 @@ class _ProfileOnboardingScreenState extends ConsumerState<ProfileOnboardingScree
     if (!mounted) return;
     // Perfil salvo → segue pro tour (se ainda não visto), senão direto pro app.
     final seen = ref.read(onboardingProvider).seen;
-    context.go(seen ? '/home' : '/onboarding');
+    // Veio do QR da mesa (link do app): segue pro cardápio daquela mesa.
+    context.go(takePendingMenuLink(ref) ? '/menu' : (seen ? '/home' : '/onboarding'));
   }
 
   @override

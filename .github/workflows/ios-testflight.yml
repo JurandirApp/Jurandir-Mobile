@@ -51,6 +51,17 @@ jobs:
       - name: Inicializa keychain
         run: keychain initialize
 
+      - name: Liga a capability Associated Domains (Universal Links do QR)
+        run: |
+          # O Runner.entitlements pede applinks:jurandir.app.br; o App ID precisa
+          # ter a capability, senão o perfil não inclui o direito e a assinatura
+          # falha. Idempotente: se já estiver ligada, a API recusa e seguimos.
+          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | openssl base64 -d -A > "$RUNNER_TEMP/asc_key_cap.p8"
+          BID_JSON=$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --platform IOS --json --private-key=@file:"$RUNNER_TEMP/asc_key_cap.p8")
+          BID=$(printf '%s' "$BID_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["id"])')
+          echo "Bundle ID resource: $BID"
+          app-store-connect bundle-ids enable-capabilities "$BID" --capability ASSOCIATED_DOMAINS --private-key=@file:"$RUNNER_TEMP/asc_key_cap.p8" || echo "Associated Domains já estava ligada (ou a API recusou) — seguindo."
+
       - name: Cria/baixa certificado + perfil (App Store Connect)
         run: |
           # As duas chaves (CERTIFICATE_PRIVATE_KEY e APP_STORE_CONNECT_PRIVATE_KEY)

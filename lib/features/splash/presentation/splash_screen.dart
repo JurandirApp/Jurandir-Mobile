@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/data/app_language.dart';
 import '../../../core/data/client_profile.dart';
 import '../../../core/data/onboarding_controller.dart';
+import '../../../core/deeplink/menu_link.dart';
 import '../../auth/auth_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -20,6 +21,8 @@ import '../../../l10n/i18n.dart';
 String clientStartPath(WidgetRef ref) {
   final profile = ref.read(clientProfileProvider);
   if (!profile.isComplete) return '/profile-onboarding';
+  // Abriu pelo QR da mesa (link do app): direto pro cardápio, sem o tour.
+  if (takePendingMenuLink(ref)) return '/menu';
   return ref.read(onboardingProvider).seen ? '/home' : '/onboarding';
 }
 

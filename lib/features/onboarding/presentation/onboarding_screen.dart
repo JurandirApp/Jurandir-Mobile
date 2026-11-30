@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/data/onboarding_controller.dart';
+import '../../../core/deeplink/menu_link.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_button.dart';
@@ -51,7 +52,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// nem ao logar/deslogar.
   void _finish() {
     ref.read(onboardingProvider).markSeen();
-    context.go('/home');
+    context.go(takePendingMenuLink(ref) ? '/menu' : '/home');
   }
 
   void _next() {

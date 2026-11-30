@@ -82,5 +82,9 @@
 		<array>
 			<string>remote-notification</string>
 		</array>
+	<!-- Links do QR de mesa (Universal Links) são tratados pelo app_links;
+	     desliga o deep link padrão do Flutter pra não brigar com ele. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	</dict>
 </plist>

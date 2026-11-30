@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/data/app_language.dart';
+import 'core/deeplink/menu_link.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/i18n.dart';
@@ -16,6 +17,21 @@ class JurandirApp extends ConsumerStatefulWidget {
 }
 
 class _JurandirAppState extends ConsumerState<JurandirApp> {
+  // QR de mesa abrindo direto no app (App Links / Universal Links).
+  DeepLinkListener? _links;
+
+  @override
+  void initState() {
+    super.initState();
+    _links = DeepLinkListener(ref, ref.read(appRouterProvider))..start();
+  }
+
+  @override
+  void dispose() {
+    _links?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
