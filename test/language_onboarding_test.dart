@@ -31,4 +31,13 @@ void main() {
     expect(n.hasChosen, isTrue);
     expect(prefs.getString(kAppLanguagePrefKey), 'pt');
   });
+
+  test('primeira abertura (nada salvo): português e ainda sem escolha', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final c = ProviderContainer(overrides: [sharedPrefsProvider.overrideWithValue(prefs)]);
+    addTearDown(c.dispose);
+    expect(c.read(appLanguageProvider), AppLanguage.pt);
+    expect(c.read(appLanguageProvider.notifier).hasChosen, isFalse);
+  });
 }

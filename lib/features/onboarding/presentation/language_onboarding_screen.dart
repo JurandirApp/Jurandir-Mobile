@@ -26,14 +26,8 @@ class LanguageOnboardingScreen extends ConsumerStatefulWidget {
 
 class _LanguageOnboardingScreenState
     extends ConsumerState<LanguageOnboardingScreen> {
-  @override
-  void initState() {
-    super.initState();
-    final suggested = deviceSuggestedLanguage();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(appLanguageProvider.notifier).preview(suggested);
-    });
-  }
+  // A tela abre SEMPRE em português (padrão do app), nunca no idioma do
+  // aparelho — o cliente escolhe outro se quiser.
 
   Future<void> _continue() async {
     final notifier = ref.read(appLanguageProvider.notifier);
