@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -8,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:pay/pay.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/client_profile.dart';
@@ -31,6 +29,7 @@ import '../../../core/payments/tuna_fingerprint.dart';
 import '../../../core/payments/tuna_threeds.dart';
 import '../../../core/payments/wallet_config.dart';
 import 'card_sheet.dart';
+import 'pay_helpers.dart';
 import 'three_ds_screen.dart';
 import 'tuna_fingerprint_collector.dart';
 import 'tuna_threeds_screen.dart';
@@ -43,13 +42,6 @@ class _PayMethod {
   final Color color;
   const _PayMethod(this.id, this.label, this.icon, this.color);
 }
-
-/// EventChannel por onde o `pay_android` (3.2.0) devolve o resultado do Google
-/// Pay. Precisa estar ESCUTANDO antes de `showPaymentSelector`, senão o plugin
-/// lança `illegalEventChannelState` e a folha nem abre. É o mesmo canal que o
-/// widget `GooglePayButton` assina internamente.
-const EventChannel _gpayResultChannel =
-    EventChannel('plugins.flutter.io/pay/payment_result');
 
 /// Checkout: resumo + observação + "Pagar tudo / Dividir conta" + métodos +
 /// barra de pagar.
@@ -197,82 +189,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// disponível (sem cartão no Wallet), avisa e o cliente usa outro método.
   Future<void> _startWallet(double grand) async {
     if (_blockedByPreview()) return;
-    final iOS = defaultTargetPlatform == TargetPlatform.iOS;
-    if (iOS && _applePayBlocked) {
-      // Defensivo (a opção nem aparece): nunca abre Apple Pay de bar na Tuna.
-      _toast(context.tr('checkout.applePayUnavailableHere'));
-      return;
-    }
-    final provider = iOS ? PayProvider.apple_pay : PayProvider.google_pay;
-    final gpGateway = _cartEst()?.gatewayFor('googlePay') ?? 'PAGARME';
-    // Google Pay na Tuna: o gatewayMerchantId vem do servidor (troca sem versão
-    // nova). Sem ele, não abre (um id errado só daria recusa na Tuna).
-    String? tunaMid;
-    if (!iOS && gpGateway == 'TUNA') {
-      tunaMid = await ref.read(publicApiProvider).tunaGooglePayGatewayMerchantId();
-      if (!mounted) return;
-      if (tunaMid == null) {
-        _toast(context.tr('checkout.googlePayUnavailableRetry'));
-        return;
-      }
-    }
-    final config = iOS
-        ? WalletConfig.applePayFor(_cartEst()?.gatewayFor('applePay') ?? 'PAGARME', debit: _walletDebitActive)
-        : WalletConfig.googlePayFor(gpGateway, tunaGatewayMerchantId: tunaMid, debit: _walletDebitActive);
-    final client = Pay({provider: PaymentConfiguration.fromJsonString(config)});
-    final items = [
-      PaymentItem(
-        label: context.tr('checkout.total'),
-        amount: grand.toStringAsFixed(2),
-        status: PaymentItemStatus.final_price,
-      ),
-    ];
-    try {
-      // Android (Google Pay): o resultado volta pelo EventChannel, não pelo
-      // retorno do método (que devolve "{}"). iOS (Apple Pay) volta direto.
-      final result = iOS
-          ? await client.showPaymentSelector(provider, items)
-          : await _googlePaySelect(client, provider, items);
-      if (!mounted) return;
-      await _onWallet(result);
-    } catch (e) {
-      debugPrint('WALLET_ERR >>> $e');
-      if (!mounted) return;
-      // Cancelamento pelo usuário (fechou a folha): sem aviso.
-      if (e.toString().toLowerCase().contains('cancel')) return;
-      _toast(iOS
-          ? context.tr('checkout.applePayUnavailable')
-          : context.tr('checkout.googlePayUnavailable'));
-    }
-  }
-
-  /// Google Pay (pay_android 3.2.0): assina o EventChannel do resultado ANTES de
-  /// abrir a folha (o `onListen` é o que ativa o canal no nativo) e aguarda o
-  /// primeiro resultado/erro por ele. `showPaymentSelector` retorna "{}" — o
-  /// pagamento de verdade chega pelo stream. Sem isso: `illegalEventChannelState`.
-  Future<Map<String, dynamic>> _googlePaySelect(
-      Pay client, PayProvider provider, List<PaymentItem> items) async {
-    final completer = Completer<Map<String, dynamic>>();
-    final sub = _gpayResultChannel.receiveBroadcastStream().listen(
-      (event) {
-        if (completer.isCompleted) return;
-        try {
-          completer.complete(jsonDecode(event as String) as Map<String, dynamic>);
-        } catch (e) {
-          completer.completeError(e);
-        }
-      },
-      onError: (Object e) {
-        if (!completer.isCompleted) completer.completeError(e);
-      },
+    final result = await pickWalletResult(
+      context,
+      ref,
+      amount: grand,
+      googlePayGateway: _cartEst()?.gatewayFor('googlePay') ?? 'PAGARME',
+      applePayGateway: _cartEst()?.gatewayFor('applePay') ?? 'PAGARME',
+      debit: _walletDebitActive,
+      toast: _toast,
     );
-    try {
-      // Dispara a folha (retorno "{}" descartado; o resultado vem pelo stream).
-      await client.showPaymentSelector(provider, items);
-      return await completer.future.timeout(const Duration(seconds: 120));
-    } finally {
-      await sub.cancel();
-    }
+    if (result == null || !mounted) return;
+    await _onWallet(result);
   }
 
   /// Cartão manual: abre a tela de cartão (tokeniza direto no gateway do método —
@@ -631,19 +558,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Garante um CPF válido pro pagador (o Pagar.me exige `customer.document`).
   /// Usa o do perfil; se não houver, pede uma vez num sheet, valida e guarda.
   /// Retorna false se o usuário cancelar.
-  Future<bool> _ensureCpf() async {
-    if (isValidCpf(ref.read(clientProfileProvider).documentDigits)) return true;
-    final cpf = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.canvas,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => const _CpfSheet(),
-    );
-    if (cpf == null || !mounted) return false;
-    await ref.read(clientProfileProvider.notifier).saveDocument(cpf);
-    return true;
-  }
+  Future<bool> _ensureCpf() => ensureCpf(context, ref);
 
   /// Garante um celular com DDD pro pagador (o 3DS do PagBank exige o telefone).
   /// Usa o do perfil; se tiver menos de 10 dígitos, pede uma vez num sheet,
@@ -1176,21 +1091,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   /// Extrai o token da carteira do resultado do plugin `pay`.
-  String? _walletToken(Map<String, dynamic> result) {
-    try {
-      // Google Pay: paymentMethodData.tokenizationData.token (string JSON).
-      final pmd = result['paymentMethodData'];
-      if (pmd is Map) {
-        final td = pmd['tokenizationData'];
-        if (td is Map && td['token'] is String) return td['token'] as String;
-      }
-      // Apple Pay: chave 'token' (finalizar quando o iOS estiver de pé).
-      final t = result['token'];
-      if (t is String) return t;
-    } catch (_) {}
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(cartProvider);
@@ -1675,7 +1575,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (_blockedByPreview()) return;
     if (_submitting) return;
     if (!await _preChargeGates() || !mounted) return;
-    final token = _walletToken(result);
+    final token = walletTokenFrom(result);
     if (token == null) {
       _toast(context.tr('checkout.walletReadFailed'));
       return;
@@ -2017,120 +1917,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 }
 
-/// Sheet pra coletar o CPF do pagador (1ª cobrança). StatefulWidget próprio pra
-/// descartar o controller no dispose() (evita o crash de controller disposto na
-/// animação de saída). Devolve o CPF (só dígitos) no pop, ou null se cancelar.
-class _CpfSheet extends StatefulWidget {
-  const _CpfSheet();
-
-  @override
-  State<_CpfSheet> createState() => _CpfSheetState();
-}
-
-class _CpfSheetState extends State<_CpfSheet> {
-  final _ctrl = TextEditingController();
-  String? _err;
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _confirm() {
-    if (!isValidCpf(_ctrl.text)) {
-      setState(() => _err = context.tr('checkout.cpfInvalid'));
-      return;
-    }
-    Navigator.pop(context, _ctrl.text.replaceAll(RegExp(r'\D'), ''));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: AppColors.inkA(0.2), borderRadius: BorderRadius.circular(999))),
-          ),
-          const SizedBox(height: 16),
-          Text(context.tr('checkout.cpfTitle'), style: AppText.display(size: 20, letterSpacing: -0.3)),
-          const SizedBox(height: 6),
-          Text(context.tr('checkout.cpfBody'),
-              style: AppText.body(size: 13, weight: FontWeight.w500, color: AppColors.inkA(0.55))),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _ctrl,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            maxLength: 11,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: AppText.body(size: 18, weight: FontWeight.w700, letterSpacing: 1),
-            onChanged: (_) {
-              if (_err != null) setState(() => _err = null);
-            },
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: context.tr('checkout.digitsOnly'),
-              hintStyle: AppText.body(size: 15, weight: FontWeight.w500, color: AppColors.inkA(0.35)),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: _err != null ? AppColors.danger : AppColors.inkA(0.15), width: 1.5)),
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: _err != null ? AppColors.danger : AppColors.ink, width: 2)),
-            ),
-          ),
-          if (_err != null) ...[
-            const SizedBox(height: 6),
-            Text(_err!, style: AppText.body(size: 13, weight: FontWeight.w700, color: AppColors.danger)),
-          ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: Material(
-              color: AppColors.coral,
-              borderRadius: BorderRadius.circular(999),
-              child: InkWell(
-                onTap: _confirm,
-                borderRadius: BorderRadius.circular(999),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 15),
-                  child: Center(child: _CpfContinueLabel()),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CpfContinueLabel extends StatelessWidget {
-  const _CpfContinueLabel();
-  @override
-  Widget build(BuildContext context) =>
-      Text(context.tr('checkout.continue'), style: AppText.body(size: 15, weight: FontWeight.w800, color: Colors.white));
-}
-
 /// Celular com DDD, só dígitos: DDD (2 dígitos, sem 0 na frente) + número de
 /// 8 ou 9 dígitos. Mesma regra pro perfil salvo e pro sheet.
-bool _isValidPhone(String digits) =>
-    digits.length >= 10 && digits.length <= 11 && !digits.startsWith('0');
+bool _isValidPhone(String digits) => digits.length >= 10 && digits.length <= 11 && !digits.startsWith('0');
 
 /// Sheet pra coletar o celular com DDD (débito PagBank: o banco pede no 3DS).
-/// Mesmo padrão do [_CpfSheet]. Devolve só dígitos no pop, ou null se cancelar.
+/// Mesmo padrão da folha do CPF (pay_helpers). Devolve só dígitos no pop, ou null se cancelar.
 class _PhoneSheet extends StatefulWidget {
   const _PhoneSheet({required this.initial});
   final String initial;
@@ -2220,7 +2012,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
                 borderRadius: BorderRadius.circular(999),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(vertical: 15),
-                  child: Center(child: _CpfContinueLabel()),
+                  child: Center(child: PayContinueLabel()),
                 ),
               ),
             ),
