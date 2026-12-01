@@ -12,8 +12,6 @@ import '../../../core/data/onboarding_controller.dart';
 import '../../../core/deeplink/menu_link.dart';
 import '../../auth/auth_controller.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../l10n/i18n.dart';
 
 /// Próxima tela do cliente depois do splash (ou da escolha de idioma).
 /// O perfil local (nome+telefone) é OBRIGATÓRIO e vem ANTES do tour. Sem
@@ -85,10 +83,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       parent: _c,
       curve: const Interval(0, 0.7, curve: Curves.easeOutBack),
     );
-    final tag = CurvedAnimation(
-      parent: _c,
-      curve: const Interval(0.3, 0.85, curve: Curves.easeOut),
-    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -113,19 +107,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     ),
                   );
                 },
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: SvgPicture.asset(
-                    'assets/images/jurandir-logo-horizontal.svg',
-                    width: 260,
-                  ),
+                // Rosto do Jurandir (mascote) + logo escrito.
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipOval(
+                      child: Image.asset('assets/images/mascot.png', width: 124, height: 124),
+                    ),
+                    const SizedBox(height: 22),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SvgPicture.asset(
+                        'assets/images/jurandir-logo-horizontal.svg',
+                        width: 260,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 26),
-              FadeTransition(
-                opacity: tag,
-                child: Text(context.tr('splash.tagline'), style: AppText.splashTag),
-              ),
+              // A frase "Seu garçom digital" já vem no logo (não repete aqui).
               const SizedBox(height: 40),
               AnimatedBuilder(
                 animation: _c,
