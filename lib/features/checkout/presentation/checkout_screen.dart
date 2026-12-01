@@ -30,6 +30,10 @@ import '../../../core/payments/tuna_threeds.dart';
 import '../../../core/payments/wallet_config.dart';
 import 'card_sheet.dart';
 import 'pay_helpers.dart';
+import '../../split/share_view.dart';
+import '../../split/split_editor.dart';
+import '../../split/split_owner.dart';
+import '../../split/split_plan.dart';
 import 'three_ds_screen.dart';
 import 'tuna_fingerprint_collector.dart';
 import 'tuna_threeds_screen.dart';
@@ -54,7 +58,8 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String _payMode = 'full';
-  int _people = 2;
+  // Conta dividida: rascunho do editor (valores ou por item); criado ao abrir o modo.
+  SplitDraft? _splitDraft;
   String? _selPay;
   bool _submitting = false;
   final _obsCtrl = TextEditingController();
@@ -124,11 +129,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _deviceSessionId = id;
       _fpTagUrl = tunaFingerprintTagUrl(orgId: cfg.orgId!, merchantId: cfg.merchantId!, deviceSessionId: id);
     });
-  }
-
-  void _setPeople(int n) {
-    if (n < 2 || n > 8) return;
-    setState(() => _people = n);
   }
 
   String _genCode() {
@@ -1111,12 +1111,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
     );
     final total = ctrl.total;
-    // Taxas REAIS do bar (vêm da API; fallback 8%/10% no seed).
-    final fee = total * est.platformFeePct / 100;
-    final estFee = total * est.serviceFeePct / 100;
-    final grand = total + fee + estFee;
+    // Taxas REAIS do bar (vêm da API; fallback 8%/10% no seed) — MESMA conta do
+    // servidor (a comissão incide sobre itens + taxa do bar), pra o total da
+    // tela ser o cobrado.
+    final totals = orderTotals(total, est.platformFeePct.toDouble(), est.serviceFeePct.toDouble());
+    final fee = totals.platformFee;
+    final estFee = totals.serviceFee;
+    final grand = totals.total;
     final isSplit = _payMode == 'split';
-    final share = _people == 0 ? 0.0 : grand / _people;
+    // Conta dividida: unidades na MESMA ordem dos itens do pedido.
+    final splitUnits = _splitUnits();
+    final splitDraft = isSplit ? _currentSplitDraft(grand, splitUnits) : null;
+    final splitBuilt = splitDraft == null ? null : buildSplitPayment(splitDraft, splitUnits, grand, total);
     // Bar fechado agora (horário) → aviso forte; pagar pede confirmação.
     final openStatus = (est.slug != null
             ? ref.watch(barOpenStatusProvider(est.slug!)).asData?.value
@@ -1125,7 +1131,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final closed = !openStatus.openNow;
     // Modo visualização: tudo de pagamento fica apagado (só navegação).
     final preview = ref.watch(previewModeProvider);
-    final canPay = !preview && (isSplit ? true : _selPay != null);
+    final canPay = !preview && (isSplit ? splitBuilt is SplitOk : _selPay != null);
     final topSafe = MediaQuery.paddingOf(context).top;
     unawaited(_maybeStartFingerprint()); // idempotente (só roda uma vez)
     final kitchen = selSlug == null ? KitchenStatus.open : ref.watch(kitchenStatusProvider(selSlug));
@@ -1137,7 +1143,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       payLabel = previewPaymentBlockedMsg;
       payBg = AppColors.inkA(0.25);
     } else if (isSplit) {
-      payLabel = context.tr('checkout.generateSplitPix', {'value': money(grand)});
+      payLabel = context.tr('split.pay', {'amount': money(grand)});
       payBg = AppColors.coral;
     } else {
       payLabel = context.tr('checkout.payValue', {'value': money(grand)});
@@ -1225,7 +1231,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         if (!isSplit)
                           _payGrid()
                         else
-                          _splitCard(grand, share),
+                          _splitEditorCard(grand, total, splitUnits, splitDraft!, splitBuilt),
                       ],
                     ),
                   ),
@@ -1754,116 +1760,95 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Widget _splitCard(double grand, double share) {
+  /// Rascunho atual da divisão (cria "dividir igual em 2" na 1ª vez; no modo
+  /// por item, recomeça os donos se o carrinho mudou).
+  SplitDraft _currentSplitDraft(double grand, List<EditorUnit> units) {
+    final d = _splitDraft ?? AmountsDraft([for (final a in equalAmounts(grand, 2)) (label: '', amount: a)]);
+    if (d is ItemsDraft && d.owner.length != units.length) {
+      return ItemsDraft(d.labels, List<int?>.filled(units.length, null));
+    }
+    return d;
+  }
+
+  List<EditorUnit> _splitUnits() => expandUnits([
+        for (final l in ref.read(cartProvider.notifier).lines) (name: l.item.name, qty: l.qty, unitPrice: l.unitPrice),
+      ]);
+
+  Widget _splitEditorCard(double grand, double subtotal, List<EditorUnit> units, SplitDraft draft, SplitBuild? built) {
+    final err = built is SplitErr && built.error != 'sum' && built.error != 'itemsUnassigned' ? built.error : null;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: _brutal,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(context.tr('checkout.howManyPeople'), style: AppText.body(size: 13, weight: FontWeight.w700)),
-              Row(
-                children: [
-                  _stepBtn(Symbols.remove, AppColors.inkA(0.08), AppColors.ink, () => _setPeople(_people - 1)),
-                  SizedBox(
-                    width: 24,
-                    child: Text('$_people', textAlign: TextAlign.center, style: AppText.body(size: 15, weight: FontWeight.w800)),
-                  ),
-                  _stepBtn(Symbols.add, AppColors.coral, Colors.white, () => _setPeople(_people + 1)),
-                ],
-              ),
-            ],
+          SplitEditor(
+            units: units,
+            total: grand,
+            subtotal: subtotal,
+            draft: draft,
+            onChanged: (d) => setState(() => _splitDraft = d),
           ),
-          const SizedBox(height: 6),
-          Text.rich(
-            TextSpan(
-              style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.inkA(0.5)),
-              children: [
-                TextSpan(text: context.tr('checkout.splitEqualPrefix')),
-                TextSpan(text: money(share), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.coralDeep)),
-                TextSpan(text: context.tr('checkout.splitEqualSuffix')),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.pix.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.pix.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Symbols.qr_code_2, size: 16, color: AppColors.pix),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    context.tr('checkout.splitExplain'),
-                    style: AppText.body(size: 11, weight: FontWeight.w600, height: 1.4, color: AppColors.inkA(0.7)),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          if (err != null) ...[
+            const SizedBox(height: 8),
+            Text(context.tr(splitErrorKey(err)),
+                style: AppText.body(size: 12, weight: FontWeight.w800, color: AppColors.dangerText)),
+          ],
         ],
       ),
     );
   }
 
-  /// Gera o pedido dividido (N cobranças Pix, uma por pessoa) e abre a tela de split.
+  /// Gera o pedido da conta dividida (um link por parte, cada pessoa paga a sua
+  /// pelo celular) e abre o acompanhamento.
   Future<void> _paySplit() async {
     if (_blockedByPreview()) return;
     if (_submitting) return;
-    if (!await _ensureCpf() || !mounted) return;
+    final est = _cartEst();
+    final lines = ref.read(cartProvider.notifier).lines;
+    if (est == null || lines.isEmpty) return;
+    final subtotal = ref.read(cartProvider.notifier).total;
+    final grand = orderTotals(subtotal, est.platformFeePct.toDouble(), est.serviceFeePct.toDouble()).total;
+    final units = _splitUnits();
+    final built = buildSplitPayment(_currentSplitDraft(grand, units), units, grand, subtotal);
+    if (built is! SplitOk) return; // o botão só libera com a divisão válida
     final payload = _orderPayload(method: 'PIX');
     if (payload == null) {
       _finish(incomplete: false);
       return;
     }
-    payload['payment'] = {
-      'kind': 'split',
-      'shares': List.generate(_people, (_) => <String, dynamic>{'method': null}),
-    };
+    payload['payment'] = built.payment;
     setState(() => _submitting = true);
     await _replacePending(); // descarta um pedido anterior deste carrinho, se houver
-    ClientOrder? order;
+    ({ClientOrder order, String? ownerToken})? created;
     Object? err;
     try {
-      order = await ref.read(publicApiProvider).createOrder(payload);
+      created = await ref.read(publicApiProvider).createSplitOrder(payload);
     } catch (e) {
-      order = null;
       err = e;
     }
     if (!mounted) return;
     setState(() => _submitting = false);
+    if (err is SplitRuleException) {
+      _toast(context.tr(splitErrorKey(err.rule)));
+      return;
+    }
+    final order = created?.order;
     if (order == null || order.splits == null || order.splits!.isEmpty) {
-      if (!_handleOrderError(err)) _toast(_orderFailMsg(err, context.tr('checkout.splitGenerateFailed')));
+      if (!_handleOrderError(err)) _toast(_orderFailMsg(err, context.tr('split.createFailed')));
       return;
     }
     final id = order.dbId;
-    if (id != null) await ref.read(myOrderIdsProvider.notifier).add(id);
+    if (id != null) {
+      await ref.read(myOrderIdsProvider.notifier).add(id);
+      final token = created!.ownerToken;
+      if (token != null) await ref.read(splitOwnerProvider).save(id, token);
+    }
     if (!mounted) return;
     _markPending(null);
+    _splitDraft = null;
     ref.read(cartProvider.notifier).clear();
     context.go('/split', extra: order);
-  }
-
-  Widget _stepBtn(IconData icon, Color bg, Color fg, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-        child: Icon(icon, size: 15, color: fg),
-      ),
-    );
   }
 
   Widget _payBar(BuildContext context, String label, Color bg, bool canPay, double grand) {

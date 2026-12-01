@@ -15,6 +15,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/money.dart';
 import '../../done/presentation/done_screen.dart';
+import '../../split/split_tracker_screen.dart';
 import '../../../l10n/i18n.dart';
 
 /// Conta dividida: um Pix por pessoa (Pagar.me). O organizador paga o seu e
@@ -86,6 +87,10 @@ class _SplitScreenState extends ConsumerState<SplitScreen> {
         appBar: AppBar(backgroundColor: AppColors.canvas, elevation: 0),
         body: Center(child: Text(context.tr('checkout.orderNotFound'), style: AppText.body(size: 14))),
       );
+    }
+    // Conta dividida com link (partes com código): acompanhamento novo.
+    if (initial.splits?.isNotEmpty == true && initial.splits!.first.code != null) {
+      return SplitTrackerScreen(initial: initial);
     }
     _order ??= initial;
     final id = initial.dbId;
