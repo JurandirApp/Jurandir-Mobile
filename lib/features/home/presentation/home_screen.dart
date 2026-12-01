@@ -200,13 +200,18 @@ class HomeScreen extends ConsumerWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-      child: Row(
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) SizedBox(width: gap),
-            children[i],
+      // Todos os cards do carrossel com a MESMA altura (a do mais alto) — bar
+      // fechado tem a linha "Fechado agora…" e o aberto não.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              children[i],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -248,7 +253,8 @@ class HomeScreen extends ConsumerWidget {
                 Positioned(top: 8, left: 8, child: _openChip(e.isOpenNow)),
               ],
             ),
-            Padding(
+            Expanded(
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,6 +283,7 @@ class HomeScreen extends ConsumerWidget {
                   ],
                   if (distKm != null) ...[
                     const SizedBox(height: 7),
+                    const Spacer(),
                     Row(
                       children: [
                         const Icon(Symbols.near_me, size: 13, color: AppColors.coral),
@@ -288,6 +295,7 @@ class HomeScreen extends ConsumerWidget {
                   ],
                 ],
               ),
+            ),
             ),
           ],
         ),

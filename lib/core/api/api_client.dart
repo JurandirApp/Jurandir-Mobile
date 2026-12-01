@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/i18n.dart';
 import 'api_config.dart';
+import 'net_diag.dart';
 
 /// Cliente HTTP compartilhado (Dio) para falar com a API pública do backend.
 ///
@@ -25,5 +26,7 @@ final apiClientProvider = Provider<Dio>((ref) {
     }
     h.next(o);
   }));
+  // Tempo máximo por chamada + relato de erro de conexão (ver net_diag.dart).
+  dio.interceptors.add(NetDiagInterceptor(ApiConfig.baseUrl));
   return dio;
 });
