@@ -43,6 +43,9 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
   bool _processing = false; // cobrança pode ter ido: acompanha, nunca "recusado"
   bool _justPaid = false;
   ({String payload, String qrImage})? _pix;
+  // Este aparelho gerou um Pix nesta parte (a parte fica reservada pra ele até
+  // o QR vencer — trocar de forma só depois disso, pra nunca cobrar 2x).
+  bool _ownPix = false;
   Timer? _timer;
   bool _fpStarted = false;
   String? _deviceSessionId;
@@ -153,6 +156,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
       if (r.pix != null) {
         setState(() {
           _pix = r.pix;
+          _ownPix = true;
           _busy = false;
         });
         return;
@@ -513,28 +517,60 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
     if (_processing) return [_notice(Symbols.hourglass_top, context.tr('split.processing'))];
     if (state == 'paying') {
       return [
-        _notice(Symbols.hourglass_top, context.tr('split.paying')),
+        _notice(Symbols.hourglass_top, context.tr(_ownPix ? 'split.pixPendingSwitch' : 'split.paying')),
         const SizedBox(height: 10),
-        _method(Symbols.qr_code_2, AppColors.pix, context.tr('split.pixShow'), _payPix),
+        _method(
+          lead: _iconTile(AppColors.pix, child: Image.asset('assets/images/pix-logo.png', width: 30, height: 30)),
+          label: context.tr('split.pixShow'),
+          sub: null,
+          onTap: _payPix,
+        ),
       ];
     }
     final view = v!;
     return [
       Text(context.tr('split.choose').toUpperCase(), style: AppText.display(size: 13, color: AppColors.inkA(0.6))),
       const SizedBox(height: 10),
-      _method(Symbols.qr_code_2, AppColors.pix, context.tr('split.pix'), _payPix),
+      _method(
+        lead: _iconTile(AppColors.pix, child: Image.asset('assets/images/pix-logo.png', width: 30, height: 30)),
+        label: context.tr('split.pix'),
+        sub: context.tr('split.pixSub'),
+        onTap: _payPix,
+      ),
       if (_walletAvailable(view)) ...[
         const SizedBox(height: 8),
-        _method(_iOS ? Symbols.phone_iphone : Symbols.account_balance_wallet, AppColors.ink,
-            context.tr(_iOS ? 'split.applePay' : 'split.googlePay'), _payWallet),
+        _iOS
+            ? _method(
+                lead: _iconTile(AppColors.ink, icon: Symbols.contactless, solid: true),
+                label: context.tr('split.applePay'),
+                sub: context.tr('split.walletSub'),
+                onTap: _payWallet,
+              )
+            // Google Pay: marca OFICIAL (exigência de marca do Google).
+            : _method(
+                lead: Image.asset('assets/images/google-pay-mark.png', height: 34),
+                label: null,
+                sub: null,
+                onTap: _payWallet,
+              ),
       ],
       if (view.gatewayFor('credit') == 'TUNA') ...[
         const SizedBox(height: 8),
-        _method(Symbols.credit_card, AppColors.credit, context.tr('split.credit'), () => _payCard(debit: false)),
+        _method(
+          lead: _iconTile(AppColors.credit, icon: Symbols.credit_card),
+          label: context.tr('split.credit'),
+          sub: context.tr('split.creditSub'),
+          onTap: () => _payCard(debit: false),
+        ),
       ],
       if (view.gatewayFor('debit') == 'TUNA') ...[
         const SizedBox(height: 8),
-        _method(Symbols.payments, AppColors.debit, context.tr('split.debit'), () => _payCard(debit: true)),
+        _method(
+          lead: _iconTile(AppColors.debit, icon: Symbols.account_balance),
+          label: context.tr('split.debit'),
+          sub: context.tr('split.debitSub'),
+          onTap: () => _payCard(debit: true),
+        ),
       ],
     ];
   }
@@ -555,28 +591,46 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
         ]),
       );
 
-  Widget _method(IconData icon, Color color, String label, VoidCallback onTap) => Material(
+  /// Quadradinho do ícone do método: fundo suave na cor do método e o ícone
+  /// (ou a marca) por cima. `solid` = fundo cheio (Apple Pay).
+  Widget _iconTile(Color color, {IconData? icon, Widget? child, bool solid = false}) => Container(
+        width: 46,
+        height: 46,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: solid ? color : color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child ?? Icon(icon, size: 24, fill: 1, color: solid ? Colors.white : color),
+      );
+
+  Widget _method({required Widget lead, required String? label, required String? sub, required VoidCallback onTap}) =>
+      Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: _busy ? null : onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.inkA(0.12), width: 2),
             ),
             child: Row(children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: Icon(icon, size: 19, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label, style: AppText.body(size: 15, weight: FontWeight.w700))),
+              if (label == null)
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: lead))
+              else ...[
+                lead,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: AppText.body(size: 15, weight: FontWeight.w800)),
+                    if (sub != null)
+                      Text(sub, style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.inkA(0.5))),
+                  ]),
+                ),
+              ],
               Icon(Symbols.chevron_right, color: AppColors.inkA(0.4)),
             ]),
           ),
@@ -617,6 +671,13 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
           ),
           const SizedBox(height: 10),
           Text(context.tr('split.pixWaiting'), style: AppText.body(size: 13, weight: FontWeight.w700, color: AppColors.warningText)),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: () => setState(() => _pix = null),
+            icon: const Icon(Symbols.arrow_back, size: 16, color: AppColors.ink),
+            label: Text(context.tr('split.otherMethod'),
+                style: AppText.body(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
+          ),
         ]),
       );
 }
