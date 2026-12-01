@@ -52,7 +52,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// nem ao logar/deslogar.
   void _finish() {
     ref.read(onboardingProvider).markSeen();
-    context.go(takePendingMenuLink(ref) ? '/menu' : '/home');
+    context.go(takePendingRoute(ref) ?? '/home');
   }
 
   void _next() {

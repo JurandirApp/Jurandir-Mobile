@@ -27,4 +27,23 @@ void main() {
     expect(p('https://jurandir.app.br/en'), isNull);
     expect(p('https://outro.com/bar-do-ze?local=Mesa%201'), isNull);
   });
+
+  group('parseShareLink (conta dividida)', () {
+    String? p(String u) => parseShareLink(Uri.parse(u));
+    test('aceita /pagar/<código> (maiúsc./minúsc., com idioma)', () {
+      expect(p('https://jurandir.app.br/pagar/K7Q2MD'), 'K7Q2MD');
+      expect(p('https://jurandir.app.br/pagar/k7q2md'), 'K7Q2MD');
+      expect(p('https://www.jurandir.app.br/en/pagar/K7Q2MD'), 'K7Q2MD');
+    });
+    test('recusa código inválido, outro host e outros caminhos', () {
+      expect(p('https://jurandir.app.br/pagar/K7Q2M'), isNull);
+      expect(p('https://jurandir.app.br/pagar/K7Q2M0'), isNull);
+      expect(p('https://outro.com/pagar/K7Q2MD'), isNull);
+      expect(p('https://jurandir.app.br/bar-do-ze'), isNull);
+    });
+    test('link da parte não é cardápio', () {
+      expect(parseMenuLink(Uri.parse('https://jurandir.app.br/pagar/K7Q2MD')), isNull);
+      expect(parseMenuLink(Uri.parse('https://jurandir.app.br/pagar')), isNull);
+    });
+  });
 }

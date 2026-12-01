@@ -72,7 +72,7 @@ class _ProfileOnboardingScreenState extends ConsumerState<ProfileOnboardingScree
     // Perfil salvo → segue pro tour (se ainda não visto), senão direto pro app.
     final seen = ref.read(onboardingProvider).seen;
     // Veio do QR da mesa (link do app): segue pro cardápio daquela mesa.
-    context.go(takePendingMenuLink(ref) ? '/menu' : (seen ? '/home' : '/onboarding'));
+    context.go(takePendingRoute(ref) ?? (seen ? '/home' : '/onboarding'));
   }
 
   @override

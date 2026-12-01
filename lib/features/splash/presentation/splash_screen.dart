@@ -22,7 +22,8 @@ String clientStartPath(WidgetRef ref) {
   final profile = ref.read(clientProfileProvider);
   if (!profile.isComplete) return '/profile-onboarding';
   // Abriu pelo QR da mesa (link do app): direto pro cardápio, sem o tour.
-  if (takePendingMenuLink(ref)) return '/menu';
+  final pending = takePendingRoute(ref);
+  if (pending != null) return pending;
   return ref.read(onboardingProvider).seen ? '/home' : '/onboarding';
 }
 

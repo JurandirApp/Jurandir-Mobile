@@ -16,6 +16,8 @@ import '../../features/checkout/presentation/card_wait_screen.dart';
 import '../../features/checkout/presentation/checkout_screen.dart';
 import '../../features/checkout/presentation/pix_screen.dart';
 import '../../features/checkout/presentation/split_screen.dart';
+import '../../features/split/share_pay_screen.dart';
+import '../deeplink/menu_link.dart';
 import '../../features/done/presentation/done_screen.dart';
 import '../../features/estab/presentation/estab_auditoria_screen.dart';
 import '../../features/estab/presentation/estab_cardapio_screen.dart';
@@ -105,6 +107,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final staff = auth.isAuthed && (auth.role == 'estab' || auth.role == 'waiter');
       final preview = ref.read(previewModeProvider);
       if (!profile.isComplete && needsClientProfile(loc, staffSession: staff, preview: preview)) {
+        // Link da parte da conta dividida: guarda o código e volta pra ele
+        // depois do cadastro (o perfil continua obrigatório).
+        if (loc.startsWith('/pagar/')) {
+          ref.read(pendingShareCodeProvider.notifier).set(loc.substring('/pagar/'.length).toUpperCase());
+        }
         return '/profile-onboarding';
       }
       if (profile.isComplete && loc == '/profile-onboarding') {
@@ -226,6 +233,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/pix', builder: (context, state) => const PixScreen()),
       GoRoute(path: '/split', builder: (context, state) => const SplitScreen()),
+      GoRoute(
+        path: '/pagar/:code',
+        builder: (context, state) => SharePayScreen(code: (state.pathParameters['code'] ?? '').toUpperCase()),
+      ),
       GoRoute(path: '/pagamento', builder: (context, state) => const CardWaitScreen()),
       GoRoute(path: '/done', builder: (context, state) => const DoneScreen()),
       GoRoute(path: '/scanner', builder: (context, state) => const ScannerScreen()),

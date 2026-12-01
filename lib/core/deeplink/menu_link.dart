@@ -24,7 +24,7 @@ typedef MenuLink = ({String slug, String? local});
 const _hosts = {'jurandir.app.br', 'www.jurandir.app.br'};
 const _locales = {'pt', 'en', 'es'};
 // Primeiro trecho do caminho que é página do site, não um bar.
-const _reserved = {'painel', 'login', 'admin', 'api', 'sobre', 'termos', 'privacidade', 'garcom'};
+const _reserved = {'painel', 'login', 'admin', 'api', 'sobre', 'termos', 'privacidade', 'garcom', 'pagar'};
 
 /// `https://jurandir.app.br/<slug>?local=Mesa 1` (com ou sem `/en` `/es`) ou
 /// `https://jurandir.app.br/?est=<slug>&local=…` → cardápio. Outro link → null.
@@ -41,6 +41,37 @@ MenuLink? parseMenuLink(Uri uri) {
   if (_reserved.contains(slug.toLowerCase())) return null;
   if (!RegExp(r'^[a-zA-Z0-9-]{2,}$').hasMatch(slug)) return null;
   return (slug: slug, local: local);
+}
+
+/// `https://jurandir.app.br/pagar/<código>` (com ou sem `/en` `/es`) → código da
+/// parte da conta dividida (maiúsculo). Outro link → null.
+String? parseShareLink(Uri uri) {
+  if (!_hosts.contains(uri.host.toLowerCase())) return null;
+  final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (segs.isNotEmpty && _locales.contains(segs.first)) segs.removeAt(0);
+  if (segs.length != 2 || segs.first.toLowerCase() != 'pagar') return null;
+  final code = segs[1].toUpperCase();
+  return RegExp(r'^[A-Z2-9]{6}$').hasMatch(code) ? code : null;
+}
+
+/// Parte da conta dividida vinda de link esperando a 1ª tela (splash/onboarding).
+class PendingShareCode extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? v) => state = v;
+}
+
+final pendingShareCodeProvider = NotifierProvider<PendingShareCode, String?>(PendingShareCode.new);
+
+/// Rota pendente vinda de link (parte da conta dividida ou cardápio), já
+/// consumida; null = nenhuma.
+String? takePendingRoute(WidgetRef ref) {
+  final code = ref.read(pendingShareCodeProvider);
+  if (code != null) {
+    ref.read(pendingShareCodeProvider.notifier).set(null);
+    return '/pagar/$code';
+  }
+  return takePendingMenuLink(ref) ? '/menu' : null;
 }
 
 /// Há um cardápio vindo de link esperando a 1ª tela (splash/onboarding)?
@@ -76,6 +107,18 @@ class DeepLinkListener {
   void dispose() => _sub?.cancel();
 
   void _handle(Uri uri) {
+    // Conta dividida: o link da parte abre a tela de pagar a parte.
+    final share = parseShareLink(uri);
+    if (share != null) {
+      final here = _router.routerDelegate.currentConfiguration.uri.path;
+      const firstRun = {'/', '/language', '/profile-onboarding', '/onboarding'};
+      if (firstRun.contains(here)) {
+        _ref.read(pendingShareCodeProvider.notifier).set(share);
+      } else {
+        _router.push('/pagar/$share');
+      }
+      return;
+    }
     final link = parseMenuLink(uri);
     if (link == null) {
       // Página do site (painel, login…): abre no navegador interno — não
