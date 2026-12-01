@@ -94,7 +94,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         else if (!_applePayBlocked)
           const _PayMethod('apple_pay', 'Apple Pay', Symbols.contactless, AppColors.ink),
       _PayMethod('credito', tr('checkout.credit'), Symbols.credit_card, AppColors.credit),
-      _PayMethod('debito', tr('checkout.debit'), Symbols.account_balance, AppColors.debit),
+      _PayMethod('debito', tr('checkout.debit'), Symbols.account_balance_wallet, AppColors.debit),
     ];
   }
 
@@ -1686,13 +1686,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
               )
             else ...[
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: pm.color, shape: BoxShape.circle),
-                child: Icon(pm.icon, size: 20, color: Colors.white),
-              ),
+              // Pix: marca OFICIAL do Pix (não um QR genérico).
+              if (pm.id == 'pix')
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: AppColors.pix.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Image.asset('assets/images/pix-logo.png', width: 28, height: 28),
+                )
+              else
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: pm.color, shape: BoxShape.circle),
+                  child: Icon(pm.icon, size: 20, fill: 1, color: Colors.white),
+                ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(pm.label, style: AppText.body(size: 14.5, weight: FontWeight.w800)),

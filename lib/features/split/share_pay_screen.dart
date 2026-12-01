@@ -594,7 +594,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
       if (view.gatewayFor('debit') == 'TUNA') ...[
         const SizedBox(height: 8),
         _method(
-          lead: _iconTile(AppColors.debit, icon: Symbols.account_balance),
+          lead: _iconTile(AppColors.debit, icon: Symbols.account_balance_wallet),
           label: context.tr('split.debit'),
           sub: null,
           onTap: () => _payCard(debit: true),

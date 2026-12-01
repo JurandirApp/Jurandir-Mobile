@@ -246,6 +246,7 @@ class _SplitEditorState extends State<SplitEditor> {
                 maxLength: 30,
                 buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                 onChanged: (v) => _setLabel(i, v),
+                scrollPadding: const EdgeInsets.only(bottom: 220),
                 style: AppText.body(size: 14, weight: FontWeight.w600),
                 decoration: _input(context.tr('split.nickPh')),
               ),
@@ -259,6 +260,9 @@ class _SplitEditorState extends State<SplitEditor> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d,.]'))],
                 textAlign: TextAlign.right,
                 onChanged: (v) => _setAmount(i, v),
+                // O botão fixo de pagar fica por cima do fim da tela: o campo
+                // sobe o suficiente pra não ficar escondido atrás dele.
+                scrollPadding: const EdgeInsets.only(bottom: 220),
                 style: AppText.body(size: 14, weight: FontWeight.w800),
                 decoration: _input('0,00').copyWith(prefixText: 'R\$ '),
               ),
@@ -334,6 +338,7 @@ class _SplitEditorState extends State<SplitEditor> {
                 maxLength: 30,
                 buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                 onChanged: (v) => _setLabel(i, v),
+                scrollPadding: const EdgeInsets.only(bottom: 220),
                 style: AppText.body(size: 14, weight: FontWeight.w600),
                 decoration: _input(context.tr('split.nickPh')),
               ),
