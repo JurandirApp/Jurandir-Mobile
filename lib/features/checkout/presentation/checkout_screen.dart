@@ -414,9 +414,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         // Em análise (antifraude assíncrono) — tela de processamento confirma sozinha.
         context.go('/pagamento', extra: CardWaitArgs(order: r.order ?? order));
       } else {
-        // Recusa de fato (dados/antifraude) — deixa retentar com outro cartão.
+        // Recusa de fato (dados/antifraude/banco) — deixa retentar. No débito,
+        // explica que alguns bancos não liberam débito online e dá alternativas.
         setState(() => _submitting = false);
-        _declineToast(context.tr('checkout.declineCheckCard'));
+        _declineToast(context.tr(debit ? 'checkout.declineDebitOnline' : 'checkout.declineCheckCard'));
       }
     } catch (_) {
       // Timeout/rede: a cobrança PODE ter ido. NÃO trava — vai pra tela de
@@ -520,8 +521,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       case TunaChallengeTimeout():
         context.go('/pagamento', extra: CardWaitArgs(order: order));
       case TunaChallengeDeclined():
+        // O banco negou depois da confirmação — o caso comum é o banco não
+        // liberar débito em compra online (ex.: Nubank). Sugere o que funciona.
         setState(() => _submitting = false);
-        _declineToast(context.tr('checkout.declineByBank'));
+        _declineToast(context.tr('checkout.declineDebitOnline'));
       case TunaChallengeCancelled():
         setState(() => _submitting = false);
         _declineToast(context.tr('checkout.declineNotConfirmed'));
@@ -925,7 +928,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
     messenger.showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 5),
+      // Mensagem longa (débito negado + alternativas) fica mais tempo.
+      duration: Duration(seconds: msg.length > 90 ? 9 : 5),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       padding: EdgeInsets.zero,
       elevation: 0,

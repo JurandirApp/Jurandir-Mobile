@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 import java.io.FileInputStream
 
 plugins {
@@ -72,6 +73,26 @@ android {
                 "proguard-rules.pro",
             )
         }
+    }
+}
+
+// Trava: versão de loja SEM a configuração de produção (dart_defines.prod.json)
+// sai apontando pra http://localhost:3000 e com o Google Pay em TESTE — o app
+// abre mas não carrega nada. Aconteceu nos .aab 1.0.14 a 1.0.19 (build 46).
+// Agora o build de release falha se API_BASE_URL não vier no --dart-define.
+// Gerar sempre com: flutter build appbundle --release --dart-define-from-file=dart_defines.prod.json
+val dartDefines: List<String> = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.mapNotNull { s: String -> runCatching { String(Base64.getDecoder().decode(s)) }.getOrNull() }
+    ?: emptyList()
+gradle.taskGraph.whenReady {
+    val isRelease = allTasks.any { it.project == project && it.name.contains("Release") }
+    val apiUrl = dartDefines.firstOrNull { it.startsWith("API_BASE_URL=") }?.substringAfter("=")
+    if (isRelease && (apiUrl == null || apiUrl.contains("localhost"))) {
+        throw GradleException(
+            "Build de release sem a configuração de produção. Use: " +
+                "flutter build appbundle --release --dart-define-from-file=dart_defines.prod.json",
+        )
     }
 }
 
