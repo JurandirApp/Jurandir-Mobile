@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/estab/data/tracking_models.dart';
+import '../../features/split/share_view.dart';
 import '../../features/waiter/data/waiter_models.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
@@ -92,6 +93,132 @@ class PublicApi {
   Future<ClientOrder> createOrder(Map<String, dynamic> payload) async {
     final res = await _closedGuard(() => _dio.post<Map<String, dynamic>>('/orders', data: payload));
     return ClientOrder.fromJson(res.data!['order'] as Map<String, dynamic>);
+  }
+
+  // ---- Conta dividida com link (/pagar/<code>) -----------------------------
+
+  static final _shareCode = RegExp(r'^[A-Z2-9]{6}$');
+  static String _cleanCode(String code) => code.trim().toUpperCase();
+
+  /// Cria o pedido da conta dividida (formato novo, `payment.mode`). Devolve o
+  /// pedido + o token de quem abriu (edição). Divisão recusada pelo servidor
+  /// (`split_<regra>`, 422) → [SplitRuleException]; bar fechado → [BarClosedException].
+  Future<({ClientOrder order, String? ownerToken})> createSplitOrder(Map<String, dynamic> payload) async {
+    final Response<Map<String, dynamic>> res;
+    try {
+      res = await _closedGuard(() => _dio.post<Map<String, dynamic>>('/orders', data: payload));
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      final err = body is Map ? body['error'] : null;
+      if (err is String && err.startsWith('split_')) throw SplitRuleException(err.substring(6));
+      rethrow;
+    }
+    final d = res.data!;
+    final split = d['split'];
+    final token = split is Map ? split['ownerToken'] : null;
+    return (
+      order: ClientOrder.fromJson(d['order'] as Map<String, dynamic>),
+      ownerToken: token is String && token.isNotEmpty ? token : null,
+    );
+  }
+
+  /// Dados públicos de uma parte (GET /split/<code>); null se não existe/erro de formato.
+  Future<ShareView?> shareView(String code) async {
+    final c = _cleanCode(code);
+    if (!_shareCode.hasMatch(c)) return null;
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/split/$c',
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final share = res.data?['share'];
+    if (res.statusCode != 200 || share is! Map) return null;
+    return ShareView.fromJson(share.cast<String, dynamic>());
+  }
+
+  /// Sessão de tokenização da Tuna pra pagar UMA parte com cartão. Nunca lança:
+  /// erro = notFound | closed | alreadyPaid | inPayment | notTuna | cardsDisabled | unavailable.
+  Future<({({String sessionId, String tokenUrl})? session, String? error})> shareSession(
+      String code, String method) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/split/${_cleanCode(code)}/session',
+        data: {'method': method},
+        options: Options(validateStatus: (_) => true),
+      );
+      final d = res.data;
+      final sessionId = d?['sessionId'];
+      final tokenUrl = d?['tokenUrl'];
+      if (res.statusCode == 200 && sessionId is String && sessionId.isNotEmpty && tokenUrl is String) {
+        return (session: (sessionId: sessionId, tokenUrl: tokenUrl), error: null);
+      }
+      final err = d?['error'];
+      final known = {'notFound', 'closed', 'alreadyPaid', 'inPayment', 'notTuna', 'cardsDisabled'};
+      return (session: null, error: err is String && known.contains(err) && res.statusCode! < 500 ? err : 'unavailable');
+    } catch (_) {
+      return (session: null, error: 'unavailable');
+    }
+  }
+
+  /// Paga UMA parte (POST /split/<code>/pay). Respostas 4xx viram `error`;
+  /// timeout/rede PROPAGA (pode ter cobrado — quem chama trata como incerto).
+  Future<SharePayResult> payShare(String code, Map<String, dynamic> body) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/split/${_cleanCode(code)}/pay',
+      data: body,
+      options: Options(
+        receiveTimeout: const Duration(seconds: 60),
+        validateStatus: (s) => s != null && s < 500,
+      ),
+    );
+    final d = res.data ?? const <String, dynamic>{};
+    final pix = d['pix'];
+    return SharePayResult(
+      status: (d['status'] as String?) ?? 'failed',
+      error: d['error'] as String?,
+      detail: d['detail'] as String?,
+      pix: pix is Map && pix['payload'] is String
+          ? (payload: pix['payload'] as String, qrImage: (pix['qrImage'] as String?) ?? '')
+          : null,
+      challenge: parseTunaChallenge(d['challenge']),
+    );
+  }
+
+  /// Desfecho da cobrança da parte (paid | pending | failed); null em erro.
+  Future<String?> shareStatus(String code) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/split/${_cleanCode(code)}/status',
+        options: Options(
+          sendTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+          validateStatus: (_) => true,
+        ),
+      );
+      if (res.statusCode != 200) return null;
+      final s = res.data?['status'];
+      return s is String ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Quem abriu muda os valores/itens (`PATCH /split/order/<id>`). Erro:
+  /// `forbidden` | `started` | a regra (`sum`, `min`…) | `unavailable`. Nunca lança.
+  Future<({bool ok, String? error})> editSplit(
+      String orderId, String ownerToken, List<Map<String, dynamic>> shares) async {
+    try {
+      final res = await _dio.patch<Map<String, dynamic>>(
+        '/split/order/$orderId',
+        data: {'ownerToken': ownerToken, 'shares': shares},
+        options: Options(validateStatus: (_) => true),
+      );
+      if (res.statusCode == 200 && res.data?['ok'] == true) return (ok: true, error: null);
+      final err = res.data?['error'];
+      if (err is String) return (ok: false, error: err.startsWith('split_') ? err.substring(6) : err);
+      return (ok: false, error: 'unavailable');
+    } catch (_) {
+      return (ok: false, error: 'unavailable');
+    }
   }
 
   /// Converte a recusa "bar fechado" (`{error: "closed"}`) em

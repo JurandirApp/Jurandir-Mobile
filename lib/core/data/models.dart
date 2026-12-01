@@ -270,11 +270,25 @@ class ClientShare {
   final String? pixPayload;
   final String? pixQrImage;
 
+  /// Conta dividida com link (`/pagar/<code>`); null na divisão antiga por Pix.
+  final String? code;
+  final String? label;
+
+  /// Alguém está pagando esta parte agora (trava ativa no servidor).
+  final bool inPayment;
+
+  /// Modo por item: unidades de cada item do pedido nesta parte.
+  final List<({int itemIndex, int units})>? items;
+
   const ClientShare({
     required this.amount,
     required this.paid,
     this.pixPayload,
     this.pixQrImage,
+    this.code,
+    this.label,
+    this.inPayment = false,
+    this.items,
   });
 
   factory ClientShare.fromJson(Map<String, dynamic> j) => ClientShare(
@@ -282,7 +296,21 @@ class ClientShare {
     paid: (j['paid'] as bool?) ?? false,
     pixPayload: (j['pixPayload'] as String?)?.isNotEmpty == true ? j['pixPayload'] as String : null,
     pixQrImage: (j['pixQrImage'] as String?)?.isNotEmpty == true ? j['pixQrImage'] as String : null,
+    code: (j['code'] as String?)?.isNotEmpty == true ? j['code'] as String : null,
+    label: (j['label'] as String?)?.trim().isNotEmpty == true ? j['label'] as String : null,
+    inPayment: j['inPayment'] == true,
+    items: _shareItems(j['items']),
   );
+}
+
+List<({int itemIndex, int units})>? _shareItems(Object? raw) {
+  if (raw is! List) return null;
+  final list = [
+    for (final u in raw)
+      if (u is Map && u['itemIndex'] is int && u['units'] is int)
+        (itemIndex: u['itemIndex'] as int, units: u['units'] as int),
+  ];
+  return list.isEmpty ? null : list;
 }
 
 class ClientOrder {
