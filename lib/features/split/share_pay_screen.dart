@@ -485,6 +485,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
                   ]),
                 ),
             ],
+            ..._feeLine(v),
             const SizedBox(height: 10),
             Text(
               context.tr('split.payProgress', {
@@ -497,6 +498,33 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
           ]),
         ),
       ];
+
+  /// Taxa do Jurandir/serviço já embutida na parte: por item mostra a linha
+  /// (parte − itens); por valores, só avisa que já está incluída.
+  List<Widget> _feeLine(ShareView v) {
+    if (v.items.isEmpty) {
+      return [
+        const SizedBox(height: 6),
+        Text(context.tr('split.feeIncluded'),
+            style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.inkA(0.5))),
+      ];
+    }
+    final itemsC = v.items.fold<int>(0, (a, it) => a + (it.unitPrice * 100).round() * it.units);
+    final feeC = (v.amount * 100).round() - itemsC;
+    if (feeC <= 0) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Row(children: [
+          Expanded(
+            child: Text(context.tr('checkout.serviceFee'),
+                style: AppText.body(size: 13, weight: FontWeight.w500, color: AppColors.inkA(0.6))),
+          ),
+          Text(money(feeC / 100), style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.inkA(0.6))),
+        ]),
+      ),
+    ];
+  }
 
   Widget _logoFallback() => Container(
         width: 44,
@@ -534,7 +562,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
       _method(
         lead: _iconTile(AppColors.pix, child: Image.asset('assets/images/pix-logo.png', width: 30, height: 30)),
         label: context.tr('split.pix'),
-        sub: context.tr('split.pixSub'),
+        sub: null,
         onTap: _payPix,
       ),
       if (_walletAvailable(view)) ...[
@@ -543,7 +571,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
             ? _method(
                 lead: _iconTile(AppColors.ink, icon: Symbols.contactless, solid: true),
                 label: context.tr('split.applePay'),
-                sub: context.tr('split.walletSub'),
+                sub: null,
                 onTap: _payWallet,
               )
             // Google Pay: marca OFICIAL (exigência de marca do Google).
@@ -559,7 +587,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
         _method(
           lead: _iconTile(AppColors.credit, icon: Symbols.credit_card),
           label: context.tr('split.credit'),
-          sub: context.tr('split.creditSub'),
+          sub: null,
           onTap: () => _payCard(debit: false),
         ),
       ],
@@ -568,7 +596,7 @@ class _SharePayScreenState extends ConsumerState<SharePayScreen> {
         _method(
           lead: _iconTile(AppColors.debit, icon: Symbols.account_balance),
           label: context.tr('split.debit'),
-          sub: context.tr('split.debitSub'),
+          sub: null,
           onTap: () => _payCard(debit: true),
         ),
       ],
