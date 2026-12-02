@@ -12,6 +12,7 @@ import '../../../core/widgets/dark_header.dart';
 import '../../../core/widgets/donut_chart.dart';
 import '../../../core/widgets/filter_pill.dart';
 import '../../../l10n/i18n.dart';
+import 'admin_month_bar.dart';
 
 const _payMeta = [
   ('credito', 'admin.mCredit', Color(0xFF3B82F6)),
@@ -34,12 +35,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(adminOverviewProvider);
+    final async = ref.watch(adminMonthOverviewProvider);
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: Column(
         children: [
           DarkHeader(eyebrow: tr('admin.platform'), title: tr('admin.tabDashboard')),
+          const AdminMonthBar(),
           Expanded(
             child: async.when(
               loading: () => const Center(child: CircularProgressIndicator(color: AppColors.coral, strokeWidth: 3)),
@@ -69,7 +71,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.inkA(0.5))),
               const SizedBox(height: 14),
               GestureDetector(
-                onTap: () => ref.invalidate(adminOverviewProvider),
+                onTap: () => ref.invalidate(adminMonthOverviewProvider),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(999)),

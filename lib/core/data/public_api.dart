@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/admin/admin_month.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/estab/data/tracking_models.dart';
 import '../../features/split/share_view.dart';
@@ -702,9 +703,11 @@ class PublicApi {
   }
 
   /// Visão geral da plataforma (Admin) — alimenta Dashboard/Cadastros/Backlog.
-  Future<AdminOverview> adminOverview(String token) async {
+  /// `month` ("YYYY-MM") filtra os totais pelo mês; sem ele, todo o período.
+  Future<AdminOverview> adminOverview(String token, {String? month}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/admin/overview',
+      queryParameters: month == null ? null : {'month': month},
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
     return AdminOverview.fromJson(res.data!);
@@ -1184,6 +1187,23 @@ final adminOverviewProvider = FutureProvider<AdminOverview?>((ref) async {
   final token = ref.watch(authProvider).token;
   if (token == null) return null;
   return ref.watch(publicApiProvider).adminOverview(token);
+});
+
+/// Mês selecionado no Dashboard/Faturamento do admin ("YYYY-MM", BRT).
+class AdminMonth extends Notifier<String> {
+  @override
+  String build() => ymOf(DateTime.now());
+  void set(String ym) => state = ym;
+}
+
+final adminMonthProvider = NotifierProvider<AdminMonth, String>(AdminMonth.new);
+
+/// Visão geral filtrada pelo mês selecionado (Dashboard/Faturamento).
+final adminMonthOverviewProvider = FutureProvider<AdminOverview?>((ref) async {
+  final token = ref.watch(authProvider).token;
+  if (token == null) return null;
+  final month = ref.watch(adminMonthProvider);
+  return ref.watch(publicApiProvider).adminOverview(token, month: month);
 });
 
 /// Buscas dos visitantes por dimensão (Admin). Null sem token.

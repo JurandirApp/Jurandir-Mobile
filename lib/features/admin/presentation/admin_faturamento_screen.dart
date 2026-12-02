@@ -10,19 +10,21 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/brutal_card.dart';
 import '../../../core/widgets/dark_header.dart';
 import '../../../l10n/i18n.dart';
+import 'admin_month_bar.dart';
 
-/// Admin · Faturamento por estabelecimento (real, todo o período).
+/// Admin · Faturamento por estabelecimento no mês selecionado.
 class AdminFaturamentoScreen extends ConsumerWidget {
   const AdminFaturamentoScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(adminOverviewProvider);
+    final async = ref.watch(adminMonthOverviewProvider);
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: Column(
         children: [
           DarkHeader(eyebrow: tr('admin.platform'), title: tr('admin.tabRevenue')),
+          const AdminMonthBar(),
           Expanded(
             child: async.when(
               loading: () => const Center(child: CircularProgressIndicator(color: AppColors.coral, strokeWidth: 3)),
@@ -59,7 +61,7 @@ class AdminFaturamentoScreen extends ConsumerWidget {
                   style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.inkA(0.5))),
               const SizedBox(height: 14),
               GestureDetector(
-                onTap: () => ref.invalidate(adminOverviewProvider),
+                onTap: () => ref.invalidate(adminMonthOverviewProvider),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(999)),

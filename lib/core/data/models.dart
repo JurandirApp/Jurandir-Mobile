@@ -673,6 +673,9 @@ class AdminOverview {
   final int count;
   final List<AdminBacklogOrder> backlog;
 
+  /// Mês ("YYYY-MM", BRT) do pedido mais antigo — limite do seletor de mês.
+  final String? firstMonth;
+
   const AdminOverview({
     required this.establishments,
     required this.byPayment,
@@ -681,6 +684,7 @@ class AdminOverview {
     required this.orders,
     required this.count,
     required this.backlog,
+    this.firstMonth,
   });
 
   factory AdminOverview.fromJson(Map<String, dynamic> j) {
@@ -700,6 +704,7 @@ class AdminOverview {
           .cast<Map<String, dynamic>>()
           .map(AdminBacklogOrder.fromJson)
           .toList(),
+      firstMonth: j['firstMonth'] as String?,
     );
   }
 }
