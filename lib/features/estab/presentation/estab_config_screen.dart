@@ -167,11 +167,11 @@ class _EstabConfigScreenState extends ConsumerState<EstabConfigScreen> {
           Row(children: [
             Icon(Symbols.receipt_long, size: 18, color: AppColors.inkA(0.65)),
             const SizedBox(width: 8),
-            _h2('Nota fiscal'),
+            _h2(context.tr('fiscal.title')),
           ]),
           const SizedBox(height: 8),
           Text(
-            'Veja e emita as notas (NFC-e) dos pedidos aqui no app. A configuração fiscal (certificado, CSC e provedor) é feita no painel web.',
+            context.tr('fiscal.cardHint'),
             style: AppText.body(size: 12.5, weight: FontWeight.w600, color: AppColors.inkA(0.6)),
           ),
           const SizedBox(height: 12),
@@ -179,12 +179,12 @@ class _EstabConfigScreenState extends ConsumerState<EstabConfigScreen> {
             children: [
               Expanded(
                 child: AppButton.dark(
-                  label: 'Ver notas',
+                  label: context.tr('fiscal.cardOpen'),
                   onPressed: () => context.push('/estab/conta/fiscal'),
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: AppButton.ghost(label: 'Configurar', onPressed: _openPanel)),
+              Expanded(child: AppButton.ghost(label: context.tr('fiscal.cardConfigure'), onPressed: _openPanel)),
             ],
           ),
         ],

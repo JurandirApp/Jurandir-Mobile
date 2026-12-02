@@ -12,6 +12,7 @@ import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../payments/threeds.dart';
 import '../payments/tuna_fingerprint.dart';
+import '../../features/estab/fiscal/invoice_report.dart';
 import '../payments/tuna_threeds.dart';
 import 'kitchen.dart';
 import 'models.dart';
@@ -599,6 +600,37 @@ class PublicApi {
 
   /// Estado fiscal (modo/ambiente + notas dos pedidos pagos). A CONFIG fica só
   /// no painel web; aqui o app só vê/emite.
+  /// Relatório para nota fiscal do período ("AAAA-MM-DD", inclusive) + links
+  /// temporários (30 min) da planilha e do PDF.
+  Future<InvoiceReportData> invoiceReport(
+    String token, {
+    required String from,
+    required String to,
+    String lang = 'pt',
+  }) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/establishment/invoice-report',
+      queryParameters: {'de': from, 'ate': to, 'lang': lang},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    return InvoiceReportData.fromJson(res.data ?? const {});
+  }
+
+  /// Marca/desmarca "nota emitida" nos pedidos. Devolve quantos mudaram, ou -1
+  /// se o servidor recusou.
+  Future<int> markInvoiceIssued(String token, List<String> orderIds, bool issued) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/establishment/invoice-report',
+        data: {'orderIds': orderIds, 'issued': issued},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      return ((res.data ?? const {})['count'] as num?)?.toInt() ?? 0;
+    } on DioException {
+      return -1;
+    }
+  }
+
   Future<FiscalData> fiscalData(String token) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/establishment/fiscal',
