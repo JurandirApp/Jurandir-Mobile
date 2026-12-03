@@ -27,6 +27,7 @@ import 'ns/estab_stats.dart';
 import 'ns/waiter.dart';
 import 'ns/admin.dart';
 import 'ns/split.dart';
+import 'ns/fiscal.dart';
 
 /// Parte 1 (cliente) + comuns. Parte 2 (estab, waiter, admin): adicionar abaixo.
 const List<I18nNamespace> appNamespaces = [
@@ -54,4 +55,5 @@ const List<I18nNamespace> appNamespaces = [
   waiterStrings,
   adminStrings,
   splitStrings,
+  fiscalStrings,
 ];
