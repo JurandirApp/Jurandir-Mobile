@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/admin/admin_month.dart';
+import '../../features/estab/ia/ai_connections.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/estab/data/tracking_models.dart';
 import '../../features/split/share_view.dart';
@@ -629,6 +630,30 @@ class PublicApi {
       return ((res.data ?? const {})['count'] as num?)?.toInt() ?? 0;
     } on DioException {
       return -1;
+    }
+  }
+
+  /// Conexões com IA do bar: endereço do conector, assistentes e histórico.
+  Future<AiConnectionsData> aiConnections(String token) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/establishment/ai-connections',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    return AiConnectionsData.fromJson(res.data ?? const {});
+  }
+
+  /// Desconecta um assistente. `false` se não achou (ou já desconectado).
+  Future<bool> revokeAiConnection(String token, String connectionId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/establishment/ai-connections',
+        data: {'connectionId': connectionId},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return false;
+      rethrow;
     }
   }
 

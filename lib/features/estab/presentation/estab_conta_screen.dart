@@ -23,6 +23,7 @@ class EstabContaScreen extends ConsumerWidget {
       (Symbols.receipt_long, context.tr('estabCfg.tableTracking'), '/estab/conta/rastreio'),
       (Symbols.shield, context.tr('estabCfg.audit'), '/estab/conta/auditoria'),
       (Symbols.storefront, context.tr('estabCfg.profile'), '/estab/conta/perfil'),
+      (Symbols.smart_toy, context.tr('ia.title'), '/estab/conta/ia'),
       (Symbols.settings, context.tr('estabCfg.settings'), '/estab/conta/config'),
     ];
 
