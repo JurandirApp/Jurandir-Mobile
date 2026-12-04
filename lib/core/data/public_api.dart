@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/admin/admin_month.dart';
 import '../../features/estab/ia/ai_connections.dart';
+import '../../features/estab/tuna/tuna_bank.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/estab/data/tracking_models.dart';
 import '../../features/split/share_view.dart';
@@ -653,6 +654,33 @@ class PublicApi {
       return true;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return false;
+      rethrow;
+    }
+  }
+
+  /// Conta de recebimento atual na Tuna (mascarada). null = sem cadastro/Tuna fora.
+  Future<TunaBank?> tunaBank(String token) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/establishment/tuna/bank',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    return TunaBank.fromJson(res.data?['bank']);
+  }
+
+  /// Troca a conta de recebimento no mesmo cadastro da Tuna. null = enviada;
+  /// senão o erro (wrongPassword | invalid | notRegistered | tryLater | mensagem da Tuna).
+  Future<String?> changeTunaBank(String token, Map<String, dynamic> body) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/establishment/tuna/bank',
+        data: body,
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      return null;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      if (data is Map && data['error'] is String) return data['error'] as String;
+      if (e.response == null) return 'tryLater';
       rethrow;
     }
   }

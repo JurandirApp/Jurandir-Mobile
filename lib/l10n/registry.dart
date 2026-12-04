@@ -29,6 +29,7 @@ import 'ns/admin.dart';
 import 'ns/split.dart';
 import 'ns/fiscal.dart';
 import 'ns/ia.dart';
+import 'ns/tuna_bank.dart';
 
 /// Parte 1 (cliente) + comuns. Parte 2 (estab, waiter, admin): adicionar abaixo.
 const List<I18nNamespace> appNamespaces = [
@@ -58,4 +59,5 @@ const List<I18nNamespace> appNamespaces = [
   splitStrings,
   fiscalStrings,
   iaStrings,
+  tunaBankStrings,
 ];

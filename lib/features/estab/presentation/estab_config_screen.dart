@@ -150,6 +150,8 @@ class _EstabConfigScreenState extends ConsumerState<EstabConfigScreen> {
             style: AppText.body(size: 12.5, weight: FontWeight.w600, color: AppColors.inkA(0.6)),
           ),
           const SizedBox(height: 12),
+          AppButton.dark(label: context.tr('tunaBank.open'), onPressed: () => context.push('/estab/conta/banco')),
+          const SizedBox(height: 8),
           AppButton.ghost(label: context.tr('estabCfg.openWebPanel'), onPressed: _openPanel),
         ],
       ),
