@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../pickup/presentation/pickup_scan_screen.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/public_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/brutal_card.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/dark_header.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/auth_controller.dart';
@@ -95,6 +97,14 @@ class _EstabPedidosScreenState extends ConsumerState<EstabPedidosScreen> {
       body: Column(
         children: [
           DarkHeader(eyebrow: estName, title: context.tr('estab.orders')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: AppButton.dark(
+              label: context.tr('pickup.scanButton'),
+              icon: Symbols.qr_code_scanner,
+              onPressed: () => openPickupScanner(context, waiter: false),
+            ),
+          ),
           Expanded(
             child: async.when(
               loading: () => const Center(

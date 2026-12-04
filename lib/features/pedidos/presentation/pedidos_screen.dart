@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../pickup/presentation/pickup_qr_card.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/orders_controller.dart';
 import '../../../core/theme/app_colors.dart';
@@ -173,6 +174,10 @@ class PedidosScreen extends ConsumerWidget {
               icon: Symbols.payments,
               onPressed: () => resumeOrderPayment(context, ref, o),
             ),
+          ],
+          if (o.pickupQr != null && o.status == 'producao') ...[
+            const SizedBox(height: 12),
+            PickupQrCard(qr: o.pickupQr!),
           ],
           if (o.code4 != null) ...[
             const SizedBox(height: 10),

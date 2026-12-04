@@ -10,6 +10,7 @@ import '../../features/auth/auth_controller.dart';
 import '../../features/estab/data/tracking_models.dart';
 import '../../features/split/share_view.dart';
 import '../../features/waiter/data/waiter_models.dart';
+import '../pickup.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../payments/threeds.dart';
@@ -48,12 +49,43 @@ class PublicApi {
   /// Mesas/pontos de QR cadastrados do bar (só os labels), pela rota pública do
   /// slug. Pro cliente ESCOLHER a mesa numa lista em vez de digitar — evita a
   /// mesma mesa virar duas ("Mesa 02" vs "Mesa 2"). Lista vazia se indisponível.
-  Future<List<String>> barSpots(String slug) async {
+  Future<List<String>> barSpots(String slug) async => (await barSpotInfo(slug)).spots;
+
+  /// Mesas cadastradas + se o bar oferece a retirada "Pista/Bar" (bar comum
+  /// sim, praia não). Nunca lança: falha de rede → lista vazia, sem Pista/Bar.
+  Future<({List<String> spots, bool pickup})> barSpotInfo(String slug) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>('/$slug');
-      return ((res.data?['spots'] as List?) ?? const []).cast<String>();
+      return (
+        spots: ((res.data?['spots'] as List?) ?? const []).cast<String>(),
+        pickup: (res.data?['pickupSpot'] as bool?) ?? false,
+      );
     } on DioException {
-      return const [];
+      return (spots: const <String>[], pickup: false);
+    }
+  }
+
+  /// Lê o QR de retirada ("Pista/Bar"): sem [confirm] só confere o pedido;
+  /// com [confirm] entrega. [waiter] escolhe a rota do garçom ou do bar.
+  Future<PickupResult> pickup(String token, String qr, {required bool waiter, bool confirm = false}) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        waiter ? '/waiter/pickup' : '/establishment/pickup',
+        data: {'qr': qr, if (confirm) 'confirm': true},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final d = res.data ?? const {};
+      if (confirm) return const PickupResult(confirmed: true);
+      return PickupResult(order: PickupOrder.fromJson((d['order'] as Map?)?.cast<String, dynamic>() ?? const {}));
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      if (data is Map) {
+        return PickupResult(
+          error: (data['error'] as String?) ?? 'invalid',
+          deliveredAt: DateTime.tryParse((data['deliveredAt'] as String?) ?? '')?.toLocal(),
+        );
+      }
+      return const PickupResult(error: 'network');
     }
   }
 

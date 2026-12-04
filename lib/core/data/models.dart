@@ -327,6 +327,7 @@ class ClientOrder {
   final String? pixQrImage; // PNG base64 (sem prefixo data:)
   final List<ClientShare>? splits; // partes da divisão (split real por Pix)
   final String? code4; // código de 4 dígitos pro garçom confirmar a entrega
+  final String? pickupQr; // "Pista/Bar" pago: conteúdo do QR de retirada
   final String? estSlug; // bar do pedido (retomar o pagamento pela aba Pedidos)
   final String? payMethod; // pix | credito | debito | ... (método escolhido)
   final bool expired; // Pix vencido (QR não serve mais)
@@ -345,6 +346,7 @@ class ClientOrder {
     this.pixQrImage,
     this.splits,
     this.code4,
+    this.pickupQr,
     this.estSlug,
     this.payMethod,
     this.expired = false,
@@ -354,6 +356,7 @@ class ClientOrder {
     dbId: j['dbId'] as String?,
     code: (j['code'] as String?) ?? '',
     code4: (j['code4'] as String?)?.isNotEmpty == true ? j['code4'] as String : null,
+    pickupQr: (j['pickupQr'] as String?)?.isNotEmpty == true ? j['pickupQr'] as String : null,
     ts: (j['ts'] as num?)?.toInt() ?? 0,
     items: ((j['items'] as List?) ?? const [])
         .cast<Map<String, dynamic>>()

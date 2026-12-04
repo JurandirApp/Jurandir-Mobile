@@ -15,6 +15,7 @@ import 'ns/menu.dart';
 import 'ns/onboarding.dart';
 import 'ns/payments.dart';
 import 'ns/pedidos.dart';
+import 'ns/pickup.dart';
 import 'ns/perfil.dart';
 import 'ns/scanner.dart';
 import 'ns/shell.dart';
@@ -44,6 +45,7 @@ const List<I18nNamespace> appNamespaces = [
   paymentsStrings,
   doneStrings,
   pedidosStrings,
+  pickupStrings,
   perfilStrings,
   scannerStrings,
   loginStrings,

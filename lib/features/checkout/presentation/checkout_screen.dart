@@ -15,6 +15,7 @@ import '../../../core/data/models.dart';
 import '../../../core/data/open_status.dart';
 import '../../../core/data/orders_controller.dart';
 import '../../../core/data/public_api.dart';
+import '../../../core/pickup.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/money.dart';
@@ -542,8 +543,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<String?> _askTable() async {
     final slug = _cartEst()?.slug;
     List<String> spots = const [];
+    var pickup = false;
     if (slug != null) {
-      spots = await ref.read(publicApiProvider).barSpots(slug); // best-effort (nunca lança)
+      final info = await ref.read(publicApiProvider).barSpotInfo(slug); // best-effort (nunca lança)
+      spots = info.spots;
+      pickup = info.pickup;
     }
     if (!mounted) return null;
     return showModalBottomSheet<String>(
@@ -551,7 +555,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.canvas,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _TableSheet(spots: spots),
+      builder: (_) => _TableSheet(spots: spots, pickup: pickup),
     );
   }
 
@@ -2024,7 +2028,9 @@ class _PhoneSheetState extends State<_PhoneSheet> {
 /// lista evita a mesma mesa virar duas ("Mesa 02" vs "Mesa 2").
 class _TableSheet extends StatefulWidget {
   final List<String> spots;
-  const _TableSheet({required this.spots});
+  /// Bar oferece "Pista/Bar" (retirada no balcão com o QR do pedido).
+  final bool pickup;
+  const _TableSheet({required this.spots, this.pickup = false});
 
   @override
   State<_TableSheet> createState() => _TableSheetState();
@@ -2078,10 +2084,14 @@ class _TableSheetState extends State<_TableSheet> {
                 : context.tr('checkout.whichTableNoSpots'),
             style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.inkA(0.55)),
           ),
+          if (widget.pickup) ...[
+            const SizedBox(height: 14),
+            _pickupRow(),
+          ],
           const SizedBox(height: 14),
           TextField(
             controller: _ctrl,
-            autofocus: true,
+            autofocus: !widget.pickup,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _confirmTyped(),
@@ -2143,6 +2153,36 @@ class _TableSheetState extends State<_TableSheet> {
       ),
     );
   }
+
+  /// "Pista/Bar": retirada no balcão — com o aviso de que precisa do QR.
+  Widget _pickupRow() => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.pop(context, kPickupSpot),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF5F2),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.coral, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Symbols.nightlife, size: 18, color: AppColors.coral),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(kPickupSpot, style: AppText.body(size: 14, weight: FontWeight.w800))),
+                  Icon(Symbols.chevron_right, size: 18, color: AppColors.inkA(0.4)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(context.tr('pickup.note'),
+                  style: AppText.body(size: 12, weight: FontWeight.w600, color: AppColors.inkA(0.6))),
+            ],
+          ),
+        ),
+      );
 
   Widget _spotRow(String s) => GestureDetector(
         behavior: HitTestBehavior.opaque,

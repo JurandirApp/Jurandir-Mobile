@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../pickup/presentation/pickup_scan_screen.dart';
 import '../../../core/alert/alert_service.dart';
 import '../../../core/data/public_api.dart';
 import '../../../core/push/push_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/brutal_card.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/dark_header.dart';
 import '../../auth/auth_controller.dart';
 import '../data/waiter_models.dart';
@@ -175,6 +177,14 @@ class _WaiterReadyScreenState extends ConsumerState<WaiterReadyScreen> {
                 decoration: BoxDecoration(color: AppColors.duneA(0.12), borderRadius: BorderRadius.circular(12)),
                 child: const Icon(Symbols.logout, size: 20, color: AppColors.dune),
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: AppButton.dark(
+              label: context.tr('pickup.scanButton'),
+              icon: Symbols.qr_code_scanner,
+              onPressed: () => openPickupScanner(context, waiter: true),
             ),
           ),
           if (_calls.isNotEmpty) _callsBanner(),
