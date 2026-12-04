@@ -40,6 +40,9 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Versão fixa (a mesma da máquina de dev): "stable mais recente" quebrou
+          # o CI quando saiu uma versão sem pacote arm64 ainda (3.50.2, 04/12/26).
+          flutter-version: 3.44.0
           cache: true
 
       - name: Instala Codemagic CLI tools
