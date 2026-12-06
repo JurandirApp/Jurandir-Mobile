@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../pickup/presentation/pickup_qr_card.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/orders_controller.dart';
+import '../../../core/review_prompt.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/money.dart';
@@ -23,6 +24,12 @@ class PedidosScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(myOrdersProvider);
+    // Primeiro pedido entregue → pede a avaliação na loja (uma vez só).
+    final loaded = async.value;
+    if (loaded != null) {
+      final prompter = ref.read(reviewPrompterProvider);
+      WidgetsBinding.instance.addPostFrameCallback((_) => prompter.maybeAsk(loaded));
+    }
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: Column(
