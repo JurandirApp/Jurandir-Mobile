@@ -69,6 +69,23 @@ class Establishment {
   /// comportamento antigo do app).
   String gatewayFor(String method) => gateways[method] ?? 'PAGARME';
 
+  /// Gateway da carteira ([wallet] = 'apple_pay' | 'google_pay'). O cliente
+  /// escolhe Crédito|Débito ANTES de abrir a carteira, então o débito pode ir
+  /// pra outro gateway (`applePayDebit`/`googlePayDebit` do servidor).
+  String walletGateway(String wallet, {required bool debit}) {
+    final key = wallet == 'apple_pay' ? 'applePay' : 'googlePay';
+    if (debit) {
+      final d = gateways['${key}Debit'];
+      if (d != null && d.isNotEmpty) return d;
+    }
+    return gatewayFor(key);
+  }
+
+  /// A carteira aceita débito? Só quando o servidor manda o gateway do débito
+  /// dela (ele só manda se der pra cobrar — hoje só Tuna faz débito de carteira).
+  bool walletAllowsDebit(String wallet) =>
+      gateways[wallet == 'apple_pay' ? 'applePayDebit' : 'googlePayDebit'] == 'TUNA';
+
   /// Melhor imagem pro thumb do card: logo (quadrada) → capa → nada.
   String? get imageUrl {
     if (logo != null && logo!.isNotEmpty) return logo;

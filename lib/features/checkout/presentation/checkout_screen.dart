@@ -101,8 +101,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   /// Apple Pay indisponível pro bar: a carteira dele está na Tuna (fora de escopo).
   /// A carteira ([walletId] = 'google_pay' | 'apple_pay') aceita débito? Só na Tuna.
-  bool _walletAllowsDebit(String walletId) =>
-      _cartEst()?.gatewayFor(walletId == 'apple_pay' ? 'applePay' : 'googlePay') == 'TUNA';
+  bool _walletAllowsDebit(String walletId) => _cartEst()?.walletAllowsDebit(walletId) ?? false;
 
   /// Débito efetivo da carteira desta plataforma (escolha + gateway que aceita).
   bool get _walletDebitActive {
@@ -121,7 +120,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final est = _cartEst();
     if (est == null) return; // bares ainda carregando — tenta no próximo build
     _fpStarted = true;
-    final usesTuna = ['credit', 'debit', 'googlePay'].any((m) => est.gatewayFor(m) == 'TUNA');
+    final usesTuna = ['credit', 'debit', 'googlePay', 'googlePayDebit'].any((m) => est.gateways[m] == 'TUNA');
     if (!usesTuna || kIsWeb) return;
     final cfg = await ref.read(publicApiProvider).tunaFingerprint();
     if (!mounted || !cfg.usable) return;
@@ -194,8 +193,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       context,
       ref,
       amount: grand,
-      googlePayGateway: _cartEst()?.gatewayFor('googlePay') ?? 'PAGARME',
-      applePayGateway: _cartEst()?.gatewayFor('applePay') ?? 'PAGARME',
+      // Débito na carteira pode ter gateway próprio (ex.: crédito PagBank, débito Tuna).
+      googlePayGateway: _cartEst()?.walletGateway('google_pay', debit: _walletDebitActive) ?? 'PAGARME',
+      applePayGateway: _cartEst()?.walletGateway('apple_pay', debit: _walletDebitActive) ?? 'PAGARME',
       debit: _walletDebitActive,
       toast: _toast,
     );

@@ -19,6 +19,7 @@ import '../../features/estab/fiscal/invoice_report.dart';
 import '../payments/tuna_threeds.dart';
 import 'kitchen.dart';
 import 'models.dart';
+import 'payment_routing.dart';
 import 'onboarding_controller.dart';
 import 'open_status.dart';
 
@@ -897,6 +898,30 @@ class PublicApi {
     return (d['enabled'] as bool?) ?? enabled;
   }
 
+  /// Gateway de cada método do bar logado + opções (GET /establishment/payments).
+  Future<PaymentRouting> paymentRouting(String token) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/establishment/payments',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final d = res.data;
+    if (d == null || d['ok'] != true) throw StateError((d?['error'] as String?) ?? 'payments falhou');
+    return PaymentRouting.fromJson(d);
+  }
+
+  /// Salva o gateway de cada método (POST /establishment/payments). Devolve os
+  /// valores EFETIVOS (o servidor troca escolhas que não podem cobrar). Lança em erro.
+  Future<Map<String, String>> savePaymentRouting(String token, Map<String, String> routing) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/establishment/payments',
+      data: {'routing': routing},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final d = res.data;
+    if (d == null || d['ok'] != true) throw StateError((d?['error'] as String?) ?? 'payments falhou');
+    return {for (final e in ((d['routing'] as Map?) ?? const {}).entries) e.key.toString(): (e.value ?? '').toString()};
+  }
+
   /// Configuração da cozinha do bar logado (GET /establishment/kitchen):
   /// horário + categorias que são comida.
   Future<KitchenConfig> establishmentKitchen(String token) async {
@@ -1222,6 +1247,13 @@ final barOpenStatusProvider =
 /// Cardápio de um estabelecimento — dados reais da API. Erros propagam.
 final menuDataProvider = FutureProvider.family<MenuData, String>((ref, slug) async {
   return ref.watch(publicApiProvider).menuData(slug);
+});
+
+/// Gateways do bar logado (tela Config do estabelecimento).
+final paymentRoutingProvider = FutureProvider.autoDispose<PaymentRouting>((ref) async {
+  final token = ref.watch(authProvider).token;
+  if (token == null) throw StateError('sem sessão');
+  return ref.watch(publicApiProvider).paymentRouting(token);
 });
 
 /// Só os itens do cardápio (derivado de [menuDataProvider] — mesma requisição).
