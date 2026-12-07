@@ -13,10 +13,14 @@ import '../../../core/widgets/filter_pill.dart';
 import '../../../core/widgets/network_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../l10n/i18n.dart';
+import '../establishment_filter.dart';
 
 /// Buscar: header com busca + filtros de culinária + lista de estabelecimentos.
 class BuscarScreen extends ConsumerStatefulWidget {
-  const BuscarScreen({super.key});
+  /// Categoria vinda da Home ("beers", "portions"…) — `/buscar?tipo=beers`.
+  final String? kind;
+
+  const BuscarScreen({super.key, this.kind});
 
   @override
   ConsumerState<BuscarScreen> createState() => _BuscarScreenState();
@@ -28,6 +32,19 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
   static const _all = '__all__';
   String _cat = _all;
   String _query = '';
+  late String? _kind = widget.kind;
+
+  @override
+  void didUpdateWidget(covariant BuscarScreen old) {
+    super.didUpdateWidget(old);
+    // Tocou outra categoria na Home com a aba Buscar já aberta.
+    if (widget.kind != old.kind) _kind = widget.kind;
+  }
+
+  void _clearKind() {
+    setState(() => _kind = null);
+    if (widget.kind != null) context.go('/buscar');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,13 +68,13 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
 
   Widget _results(BuildContext context, List<Establishment> ests) {
     final cuisines = <String>[_all, ...{for (final e in ests) e.cuisine}];
-    final q = _query.trim().toLowerCase();
-    final filtered = ests.where((e) {
-      final matchCat = _cat == _all || e.cuisine == _cat;
-      final matchQ = q.isEmpty ||
-          '${e.name} ${e.location} ${e.cuisine}'.toLowerCase().contains(q);
-      return matchCat && matchQ;
-    }).toList();
+    final kind = _kind;
+    final filtered = filterEstablishments(
+      ests,
+      kind: kind,
+      cuisine: _cat == _all ? null : _cat,
+      query: _query,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -68,6 +85,15 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                if (kind != null) ...[
+                  FilterPill(
+                    label: context.tr('home.cat.$kind'),
+                    icon: Symbols.close,
+                    selected: true,
+                    onTap: _clearKind,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 for (var i = 0; i < cuisines.length; i++) ...[
                   if (i > 0) const SizedBox(width: 8),
                   FilterPill(
@@ -92,7 +118,12 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Center(
               child: Text(
-                  ests.isEmpty ? context.tr('buscar.noBars') : context.tr('buscar.nothingFound'),
+                  ests.isEmpty
+                      ? context.tr('buscar.noBars')
+                      : kind != null
+                          ? context.tr('buscar.noneWithKind', {'label': context.tr('home.cat.$kind')})
+                          : context.tr('buscar.nothingFound'),
+                  textAlign: TextAlign.center,
                   style: AppText.body(size: 14, color: AppColors.inkA(0.45))),
             ),
           )

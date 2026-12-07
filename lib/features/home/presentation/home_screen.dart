@@ -16,7 +16,8 @@ import '../../../core/widgets/network_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../l10n/i18n.dart';
 
-// Chaves `home.cat.*` (rótulos traduzidos).
+// Chaves `home.cat.*` (rótulos traduzidos). Tocar abre a Buscar filtrada
+// pelos bares que têm aquilo no cardápio (`kinds` vem do servidor).
 const _homeCats = [
   'beers',
   'caipirinhas',
@@ -30,21 +31,6 @@ const _homeCats = [
 /// "Ofertas do dia" + card promo. Fiel ao design.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-
-  void _soon(BuildContext context, String label) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.ink,
-          content: Text(
-            context.tr('home.filterSoon', {'label': label}),
-            style: AppText.body(size: 13, weight: FontWeight.w600, color: AppColors.dune),
-          ),
-        ),
-      );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,7 +62,7 @@ class HomeScreen extends ConsumerWidget {
                 for (final c in _homeCats)
                   FilterPill(
                       label: context.tr('home.cat.$c'),
-                      onTap: () => _soon(context, context.tr('home.cat.$c'))),
+                      onTap: () => context.go('/buscar?tipo=$c')),
               ],
             ),
             const SizedBox(height: 16),

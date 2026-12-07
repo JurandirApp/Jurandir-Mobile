@@ -29,6 +29,9 @@ class Establishment {
   final bool openNow;
   /// Texto pronto do próximo horário (ex.: "Abre hoje às 18:00"). Opcional.
   final String? nextOpenLabel;
+  /// Categorias da Home que o bar tem no cardápio ("beers", "portions"…).
+  /// Servidor antigo não manda → vazio.
+  final List<String> kinds;
 
   const Establishment({
     required this.id,
@@ -49,6 +52,7 @@ class Establishment {
     this.gateways = const {},
     this.openNow = true,
     this.nextOpenLabel,
+    this.kinds = const [],
   });
 
   /// Aceita pedido agora: ativo (`open`) E dentro do horário (`openNow`).
@@ -92,6 +96,7 @@ class Establishment {
         .map((k, v) => MapEntry(k.toString(), v.toString())),
     openNow: (j['openNow'] as bool?) ?? true,
     nextOpenLabel: j['nextOpenLabel'] as String?,
+    kinds: [for (final k in (j['kinds'] as List?) ?? const []) k.toString()],
   );
 }
 

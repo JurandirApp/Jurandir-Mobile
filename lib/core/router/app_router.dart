@@ -146,7 +146,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/buscar', builder: (context, state) => const BuscarScreen()),
+              GoRoute(
+                  path: '/buscar',
+                  builder: (context, state) => BuscarScreen(kind: state.uri.queryParameters['tipo'])),
             ],
           ),
           StatefulShellBranch(
