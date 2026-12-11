@@ -1,18 +1,7 @@
 import '../../core/data/models.dart';
+import '../../core/utils/text_fold.dart';
 
-const _from = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
-const _to = 'aaaaaeeeeiiiiooooouuuucn';
-
-/// Minúsculas e sem acento: "Água Tônica" → "agua tonica".
-String foldSearch(String s) {
-  final lower = s.toLowerCase();
-  final b = StringBuffer();
-  for (final ch in lower.split('')) {
-    final i = _from.indexOf(ch);
-    b.write(i >= 0 ? _to[i] : ch);
-  }
-  return b.toString();
-}
+export '../../core/utils/text_fold.dart' show foldSearch;
 
 /// Itens do cardápio que batem com a busca, em TODAS as categorias. Cada
 /// palavra digitada precisa aparecer no nome, na descrição ou na categoria

@@ -7,10 +7,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/data/models.dart';
+import '../../../core/data/onboarding_controller.dart' show sharedPrefsProvider;
 import '../../../core/data/public_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/text_fold.dart';
 import '../../../core/widgets/app_toggle.dart';
 import '../../../core/widgets/brutal_card.dart';
 import '../../../core/widgets/dark_header.dart';
@@ -27,9 +29,32 @@ class EstabCardapioScreen extends ConsumerStatefulWidget {
   ConsumerState<EstabCardapioScreen> createState() => _EstabCardapioScreenState();
 }
 
+/// Preferência do aparelho: lista do cardápio do bar em ordem A-Z.
+const _kSortAzPref = 'estab_menu_sort_az';
+
 class _EstabCardapioScreenState extends ConsumerState<EstabCardapioScreen> {
   String _cat = 'Todos';
   final Set<String> _busy = {};
+  // Ordem da lista (só visualização — o cardápio do cliente não muda). Lembra a
+  // escolha no aparelho; sem SharedPreferences (testes) fica na ordem de cadastro.
+  late bool _az = _readSortAz();
+
+  bool _readSortAz() {
+    try {
+      return ref.read(sharedPrefsProvider).getBool(_kSortAzPref) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _setSortAz(bool v) {
+    setState(() => _az = v);
+    try {
+      ref.read(sharedPrefsProvider).setBool(_kSortAzPref, v);
+    } catch (_) {
+      /* sem storage: vale só nesta sessão */
+    }
+  }
 
   // Controllers do formulário — donos do State (descartados no dispose da tela),
   // pra não serem usados após dispose enquanto o modal ainda anima o fechamento.
@@ -166,7 +191,8 @@ class _EstabCardapioScreenState extends ConsumerState<EstabCardapioScreen> {
 
   Widget _body(List<PanelMenuItem> all) {
     final cats = <String>['Todos', ...{for (final m in all) m.cat}..removeWhere((c) => c.isEmpty)];
-    final items = _cat == 'Todos' ? all : all.where((m) => m.cat == _cat).toList();
+    final filtered = _cat == 'Todos' ? all : all.where((m) => m.cat == _cat).toList();
+    final items = _az ? sortedByName(filtered, (m) => m.name) : filtered;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 90),
@@ -205,6 +231,8 @@ class _EstabCardapioScreenState extends ConsumerState<EstabCardapioScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          _sortToggle(),
+          const SizedBox(height: 10),
           SizedBox(
             height: 38,
             child: SingleChildScrollView(
@@ -223,6 +251,52 @@ class _EstabCardapioScreenState extends ConsumerState<EstabCardapioScreen> {
           for (final m in items) ...[_itemRow(m), const SizedBox(height: 10)],
         ],
       ],
+    );
+  }
+
+  /// Seletor "Cadastro | A-Z" da ordem da lista (igual ao do painel web).
+  Widget _sortToggle() {
+    Widget opt(bool az, String label) {
+      final sel = _az == az;
+      return GestureDetector(
+        onTap: () => _setSortAz(az),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: sel ? AppColors.ink : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(label,
+              style: AppText.body(
+                  size: 12, weight: FontWeight.w800, color: sel ? AppColors.dune : AppColors.inkA(0.6))),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Semantics(
+        label: context.tr('estabMenu.sortLabel'),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.inkA(0.12), width: 1.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 6, right: 2),
+                child: Icon(Symbols.sort, size: 15, color: AppColors.inkA(0.4)),
+              ),
+              opt(false, context.tr('estabMenu.sortDefault')),
+              opt(true, context.tr('estabMenu.sortAz')),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

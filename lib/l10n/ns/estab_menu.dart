@@ -4,6 +4,9 @@ import '../i18n.dart';
 const estabMenuStrings = I18nNamespace(
   'estabMenu',
   pt: {
+    'sortLabel': 'Ordenar itens',
+    'sortDefault': 'Cadastro',
+    'sortAz': 'A-Z',
     'couldNotUpdate': 'Não foi possível atualizar',
     'itemDeleted': 'Item excluído',
     'couldNotDelete': 'Não foi possível excluir',
@@ -66,6 +69,9 @@ const estabMenuStrings = I18nNamespace(
     'addonName': 'adicional: {name}',
   },
   en: {
+    'sortLabel': 'Sort items',
+    'sortDefault': 'Added',
+    'sortAz': 'A-Z',
     'couldNotUpdate': 'Couldn\'t update',
     'itemDeleted': 'Item deleted',
     'couldNotDelete': 'Couldn\'t delete',
@@ -128,6 +134,9 @@ const estabMenuStrings = I18nNamespace(
     'addonName': 'add-on: {name}',
   },
   es: {
+    'sortLabel': 'Ordenar ítems',
+    'sortDefault': 'Registro',
+    'sortAz': 'A-Z',
     'couldNotUpdate': 'No fue posible actualizar',
     'itemDeleted': 'Ítem eliminado',
     'couldNotDelete': 'No fue posible eliminar',
