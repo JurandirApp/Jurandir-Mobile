@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,7 +72,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final slug = ref.watch(selectedSlugProvider) ?? kDemoSlug;
     final menuAsync = ref.watch(menuProvider(slug));
     final kitchen = ref.watch(kitchenStatusProvider(slug));
-    final menu = menuAsync.asData?.value ?? const <MenuItem>[];
+    // `.value` (não `.asData`): ao reabrir, o cardápio é recarregado e o
+    // `asData` some durante a recarga — os filtros caíam pra só "Todos".
+    final menu = menuAsync.value ?? const <MenuItem>[];
     final ests = ref.watch(establishmentsProvider).asData?.value ?? const <Establishment>[];
     // Estabelecimento aberto pelo cliente; placeholder neutro (sem mock) até
     // a lista real chegar — a home/busca já deixam o provider em cache.
@@ -148,7 +151,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     20,
                     (count > 0 ? 96 : 20) + bottomSafe,
                   ),
+                  // Recarga ao reabrir: mantém os itens na tela em vez do esqueleto.
                   sliver: menuAsync.when(
+                    skipLoadingOnReload: true,
                     loading: () => SliverList.separated(
                       itemCount: 4,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -720,10 +725,13 @@ class _CatBar extends SliverPersistentHeaderDelegate {
   }
 
   @override
+  // Tem que comparar as CATEGORIAS: a barra nasce com o cardápio ainda vazio
+  // (só "Todos") e, sem isso, não redesenhava quando os itens chegavam — os
+  // filtros só apareciam 5–8 s depois, num redesenho por outro motivo.
   bool shouldRebuild(_CatBar oldDelegate) =>
+      !listEquals(oldDelegate.cats, cats) ||
       oldDelegate.selected != selected ||
       oldDelegate.allLabel != allLabel ||
       oldDelegate.query != query ||
-      oldDelegate.searchHint != searchHint ||
-      oldDelegate.cats.length != cats.length;
+      oldDelegate.searchHint != searchHint;
 }
