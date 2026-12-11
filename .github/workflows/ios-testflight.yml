@@ -2,8 +2,10 @@
 # Porta o mesmo fluxo do codemagic.yaml usando as ferramentas open-source do
 # Codemagic (codemagic-cli-tools, instaláveis via pip em qualquer macOS).
 #
-# Roda SÓ quando você aperta "Run workflow" (workflow_dispatch) — assim não gasta
-# minutos grátis a cada push. Runner macOS no plano Free: ~200 min/mês (~10 builds).
+# Roda AUTOMÁTICO quando um push na master muda a versão (pubspec.yaml) — um build
+# por versão nova, sem gastar minutos a cada push comum — ou na mão pelo
+# "Run workflow". Runner macOS no plano Free: ~200 min/mês (~10 builds).
+# Build number: o informado na mão; senão o do pubspec (o "+N" de version).
 #
 # SECRETS necessários (Repo > Settings > Secrets and variables > Actions > New):
 #   APP_STORE_CONNECT_KEY_IDENTIFIER  -> Key ID da API Key do App Store Connect
@@ -19,8 +21,18 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "Build number (CFBundleVersion). Vazio = usa o nº do run."
+        description: "Build number (CFBundleVersion). Vazio = usa o do pubspec.yaml."
         required: false
+  push:
+    branches: [master]
+    paths:
+      - pubspec.yaml
+      - .github/workflows/ios-testflight.yml
+
+# Dois pushes seguidos na master → só o mais recente builda.
+concurrency:
+  group: ios-testflight-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ios:
@@ -49,7 +61,13 @@ jobs:
         run: pip3 install --break-system-packages codemagic-cli-tools
 
       - name: Define o build number
-        run: echo "BUILD_NUMBER=${{ github.event.inputs.build_number || github.run_number }}" >> "$GITHUB_ENV"
+        run: |
+          BN="${{ github.event.inputs.build_number }}"
+          # Sem número informado: o "+N" do pubspec (ex.: version: 1.0.25+54 → 54).
+          [ -z "$BN" ] && BN=$(sed -nE 's/^version:[[:space:]]*[^+]+\+([0-9]+).*/\1/p' pubspec.yaml)
+          [ -z "$BN" ] && BN="${{ github.run_number }}"
+          echo "Build number: $BN"
+          echo "BUILD_NUMBER=$BN" >> "$GITHUB_ENV"
 
       - name: Inicializa keychain
         run: keychain initialize
