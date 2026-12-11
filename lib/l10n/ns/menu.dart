@@ -4,6 +4,8 @@ import '../i18n.dart';
 const menuStrings = I18nNamespace(
   'menu',
   pt: {
+    'searchHint': 'Buscar no cardápio',
+    'noResults': 'Nenhum item encontrado para “{query}”.',
     'kitchenItemWarn': 'pode não ser preparado agora.',
     'all': 'Todos',
     'comingSoon': 'Cardápio em breve por aqui.',
@@ -25,6 +27,8 @@ const menuStrings = I18nNamespace(
     'closedBannerSub': 'Fora do horário de funcionamento. O pedido pode não ser atendido agora.',
   },
   en: {
+    'searchHint': 'Search the menu',
+    'noResults': 'No items found for “{query}”.',
     'kitchenItemWarn': 'may not be prepared right now.',
     'all': 'All',
     'comingSoon': 'Menu coming soon.',
@@ -46,6 +50,8 @@ const menuStrings = I18nNamespace(
     'closedBannerSub': 'Outside business hours. Your order may not be served right now.',
   },
   es: {
+    'searchHint': 'Buscar en el menú',
+    'noResults': 'No se encontraron ítems para “{query}”.',
     'kitchenItemWarn': 'puede no prepararse ahora.',
     'all': 'Todos',
     'comingSoon': 'Menú disponible pronto.',

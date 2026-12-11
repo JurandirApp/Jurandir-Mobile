@@ -19,6 +19,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../cart/cart_controller.dart';
 import '../../shell/client_mode.dart';
 import '../../../l10n/i18n.dart';
+import '../menu_search.dart';
 import 'item_sheet.dart';
 
 /// Cardápio: header do estabelecimento, barra de categorias fixa (sticky),
@@ -35,6 +36,20 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   // categorias vêm do servidor e não são traduzidas.
   static const _all = '__all__';
   String _cat = _all;
+  // Busca: com texto, procura em TODAS as categorias (ignora a selecionada).
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    setState(() => _query = '');
+  }
 
   @override
   void initState() {
@@ -70,9 +85,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final openStatus = ref.watch(barOpenStatusProvider(slug)).asData?.value ?? est.openStatus;
     final barClosed = !openStatus.openNow;
     final cats = <String>[_all, ...{for (final m in menu) m.category}];
-    final items = _cat == _all ? menu : menu.where((m) => m.category == _cat).toList();
+    final searching = _query.trim().isNotEmpty;
+    final items = searching
+        ? searchMenu(menu, _query)
+        : (_cat == _all ? menu : menu.where((m) => m.category == _cat).toList());
     // Aviso no topo só se a cozinha fechada afeta algo deste cardápio.
-    final showKitchenBanner = kitchenBlockedItems(menu, kitchen).isNotEmpty;
+    final showKitchenBanner = !searching && kitchenBlockedItems(menu, kitchen).isNotEmpty;
     // Cozinha aberta mas fechando em ≤ 30 min (e o cardápio tem comida).
     final closesIn = kitchen.closesAt?.difference(DateTime.now()).inMinutes;
     final kitchenClosingMin = (kitchen.openNow &&
@@ -106,8 +124,21 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   delegate: _CatBar(
                     cats: cats,
                     allLabel: context.tr('menu.all'),
-                    selected: _cat,
-                    onTap: (c) => setState(() => _cat = c),
+                    // Buscando, nenhuma categoria fica marcada (o resultado é de todas).
+                    selected: searching ? '' : _cat,
+                    // Tocar numa categoria sai da busca e mostra a categoria.
+                    onTap: (c) {
+                      _search.clear();
+                      setState(() {
+                        _query = '';
+                        _cat = c;
+                      });
+                    },
+                    search: _search,
+                    query: _query,
+                    searchHint: context.tr('menu.searchHint'),
+                    onQuery: (v) => setState(() => _query = v),
+                    onClear: _clearSearch,
                   ),
                 ),
                 SliverPadding(
@@ -134,7 +165,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                             child: Padding(
                               padding: const EdgeInsets.only(top: 48),
                               child: Center(
-                                child: Text(context.tr('menu.comingSoon'),
+                                child: Text(
+                                    searching
+                                        ? context.tr('menu.noResults', {'query': _query.trim()})
+                                        : context.tr('menu.comingSoon'),
+                                    textAlign: TextAlign.center,
                                     style: AppText.body(size: 14, color: AppColors.inkA(0.45))),
                               ),
                             ),
@@ -580,45 +615,115 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }
 }
 
-/// Barra de categorias fixa (sticky) do cardápio.
+/// Barra fixa (sticky) do cardápio: busca + categorias.
 class _CatBar extends SliverPersistentHeaderDelegate {
   final List<String> cats;
   final String allLabel; // rótulo do 1º item (sentinela "todas")
   final String selected;
   final ValueChanged<String> onTap;
+  final TextEditingController search;
+  final String query;
+  final String searchHint;
+  final ValueChanged<String> onQuery;
+  final VoidCallback onClear;
 
-  _CatBar({required this.cats, required this.allLabel, required this.selected, required this.onTap});
+  _CatBar({
+    required this.cats,
+    required this.allLabel,
+    required this.selected,
+    required this.onTap,
+    required this.search,
+    required this.query,
+    required this.searchHint,
+    required this.onQuery,
+    required this.onClear,
+  });
+
+  // 10 (topo) + 44 (busca) + 10 + 40 (categorias) + 4 (base)
+  @override
+  double get minExtent => 108;
 
   @override
-  double get minExtent => 56;
-
-  @override
-  double get maxExtent => 56;
+  double get maxExtent => 108;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
       color: AppColors.canvas,
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < cats.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              FilterPill(
-                label: i == 0 ? allLabel : cats[i],
-                selected: cats[i] == selected,
-                onTap: () => onTap(cats[i]),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 44,
+            child: TextField(
+              controller: search,
+              onChanged: onQuery,
+              textInputAction: TextInputAction.search,
+              style: AppText.body(size: 14, weight: FontWeight.w600),
+              cursorColor: AppColors.ink,
+              decoration: InputDecoration(
+                isDense: true,
+                // Ícones em 40px (o padrão é 48) pra caber no campo de 44.
+                prefixIcon: Icon(Symbols.search, size: 18, color: AppColors.inkA(0.45)),
+                prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: onClear,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                        icon: Icon(Symbols.close, size: 18, color: AppColors.inkA(0.55)),
+                        tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      ),
+                suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                hintText: searchHint,
+                hintStyle: AppText.body(size: 14, color: AppColors.inkA(0.4)),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide(color: AppColors.inkA(0.12), width: 2),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: const BorderSide(color: AppColors.ink, width: 2),
+                ),
               ),
-            ],
-          ],
-        ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < cats.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      FilterPill(
+                        label: i == 0 ? allLabel : cats[i],
+                        selected: cats[i] == selected,
+                        onTap: () => onTap(cats[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   @override
-  bool shouldRebuild(_CatBar oldDelegate) => oldDelegate.selected != selected || oldDelegate.allLabel != allLabel;
+  bool shouldRebuild(_CatBar oldDelegate) =>
+      oldDelegate.selected != selected ||
+      oldDelegate.allLabel != allLabel ||
+      oldDelegate.query != query ||
+      oldDelegate.searchHint != searchHint ||
+      oldDelegate.cats.length != cats.length;
 }
