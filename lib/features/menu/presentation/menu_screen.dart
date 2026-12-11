@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/alert/kitchen_reminder.dart';
 import '../../../core/data/kitchen.dart';
+import '../../../core/data/min_order.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/public_api.dart';
 import '../../../core/data/seed_data.dart'; // só o slug padrão (kDemoSlug)
@@ -120,6 +121,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 const SliverToBoxAdapter(child: BackToPanelBar()),
                 if (openStatus.closedLabel != null)
                   SliverToBoxAdapter(child: _closedBanner(openStatus.closedLabel!)),
+                // Consumo mínimo do bar (painel) — sempre visível no topo.
+                if (est.minOrder != null) SliverToBoxAdapter(child: _minOrderBanner(est.minOrder!)),
                 if (kitchenClosingMin != null)
                   SliverToBoxAdapter(child: _kitchenClosingBanner(kitchenClosingMin)),
                 SliverPersistentHeader(
@@ -271,6 +274,32 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   /// Aviso de bar fechado (horário de funcionamento). Forte de propósito: o
   /// cardápio continua visível (apagado) e dá pra pedir com confirmação no
   /// checkout — o aviso não pode deixar dúvida.
+  /// Aviso de consumo mínimo (texto do painel, com o valor formatado).
+  Widget _minOrderBanner(MinOrder min) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7ED),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDBA74), width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Symbols.info, size: 20, color: Color(0xFF9A3412)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(min.text(money),
+                  style: AppText.body(size: 13, weight: FontWeight.w700, color: const Color(0xFF9A3412))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _closedBanner(String label) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),

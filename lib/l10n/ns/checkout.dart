@@ -4,6 +4,9 @@ import '../i18n.dart';
 const checkoutStrings = I18nNamespace(
   'checkout',
   pt: {
+    'minOrderBlocked': 'Faltam {missing} para atingir o mínimo e finalizar o pedido.',
+    'minOrderWarn': 'Faltam {missing} para o mínimo. Você ainda pode finalizar o pedido.',
+    'minOrderRejected': 'Pedido abaixo do consumo mínimo do estabelecimento. Adicione mais itens.',
     'kitchenDialogBody': 'Os itens da cozinha do seu pedido podem não ser preparados agora.',
     'kitchenDialogTitle': 'A cozinha está fechada',
     'orderNotFound': 'Pedido não encontrado.',
@@ -161,6 +164,9 @@ const checkoutStrings = I18nNamespace(
     'closedDialogYes': 'Sim, continuar',
   },
   en: {
+    'minOrderBlocked': 'Add {missing} more to reach the minimum and place your order.',
+    'minOrderWarn': '{missing} short of the minimum. You can still place your order.',
+    'minOrderRejected': 'Order below the venue minimum. Please add more items.',
     'kitchenDialogBody': 'The kitchen items in your order may not be prepared right now.',
     'kitchenDialogTitle': 'The kitchen is closed',
     'orderNotFound': 'Order not found.',
@@ -318,6 +324,9 @@ const checkoutStrings = I18nNamespace(
     'closedDialogYes': 'Yes, continue',
   },
   es: {
+    'minOrderBlocked': 'Faltan {missing} para alcanzar el mínimo y finalizar el pedido.',
+    'minOrderWarn': 'Faltan {missing} para el mínimo. Aún puedes finalizar el pedido.',
+    'minOrderRejected': 'Pedido por debajo del consumo mínimo del local. Agrega más ítems.',
     'kitchenDialogBody': 'Los productos de cocina de tu pedido pueden no prepararse ahora.',
     'kitchenDialogTitle': 'La cocina está cerrada',
     'orderNotFound': 'Pedido no encontrado.',

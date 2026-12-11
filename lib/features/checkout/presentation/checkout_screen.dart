@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/client_profile.dart';
 import '../../../core/data/kitchen.dart';
+import '../../../core/data/min_order.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/open_status.dart';
 import '../../../core/data/orders_controller.dart';
@@ -149,6 +150,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<void> _pay(double grand) async {
     if (_blockedByPreview()) return;
     if (_submitting) return;
+    // Consumo mínimo no modo "bloquear": não deixa pagar abaixo do valor (todo
+    // pagamento passa por aqui — Pix, cartão, carteira e conta dividida).
+    final min = _cartEst()?.minOrder;
+    final itemsTotal = ref.read(cartProvider.notifier).total;
+    if (min != null && min.blocks(itemsTotal)) {
+      _toast(context.tr('checkout.minOrderBlocked', {'missing': money(min.missing(itemsTotal))}));
+      return;
+    }
     // Bar fechado (horário) → nem abre o pagamento; cozinha fechada com
     // comida no carrinho → avisa e não deixa seguir. Um GET /{slug} só.
     if (!await _preChargeGates() || !mounted) return;
@@ -1042,6 +1051,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Erro ao criar o pedido: se for o `kitchenClosed` do servidor, atualiza o
   /// status da cozinha e mostra o aviso amigável. Devolve true se tratou.
   bool _handleOrderError(Object? e) {
+    // Servidor recusou pelo consumo mínimo (bar mudou o valor/modo agora há pouco).
+    if (isMinOrderError(e)) {
+      _toast(context.tr('checkout.minOrderRejected'));
+      return true;
+    }
     if (!isKitchenClosedError(e)) return false;
     final slug = _cartSlug;
     if (slug != null) ref.invalidate(menuDataProvider(slug));
@@ -1082,6 +1096,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     for (final l in ctrl.lines.where((l) => l.item.kitchen).toList()) {
       ctrl.removeLine(l.lineId);
     }
+  }
+
+  /// Aviso de consumo mínimo no checkout: vermelho quando bloqueia (explica o
+  /// botão desativado), laranja quando só avisa.
+  Widget _minOrderNotice(MinOrder min, double itemsTotal) {
+    final blocked = min.blocks(itemsTotal);
+    final fg = blocked ? const Color(0xFFB91C1C) : const Color(0xFF9A3412);
+    final missing = money(min.missing(itemsTotal));
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: blocked ? const Color(0xFFFEF2F2) : const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(blocked ? Symbols.block : Symbols.info, size: 20, color: fg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(min.text(money), style: AppText.body(size: 13, weight: FontWeight.w700, color: fg)),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr(blocked ? 'checkout.minOrderBlocked' : 'checkout.minOrderWarn', {'missing': missing}),
+                  style: AppText.body(size: 12, weight: FontWeight.w600, color: fg.withValues(alpha: 0.85)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _toast(String msg) {
@@ -1135,7 +1185,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final closed = !openStatus.openNow;
     // Modo visualização: tudo de pagamento fica apagado (só navegação).
     final preview = ref.watch(previewModeProvider);
-    final canPay = !preview && (isSplit ? splitBuilt is SplitOk : _selPay != null);
+    // Consumo mínimo (base = itens): "block" trava o pagamento; "warn" só avisa.
+    final minOrder = est.minOrder;
+    final minBelow = minOrder?.below(total) ?? false;
+    final minBlocked = minOrder?.blocks(total) ?? false;
+    final canPay = !preview && !minBlocked && (isSplit ? splitBuilt is SplitOk : _selPay != null);
     final topSafe = MediaQuery.paddingOf(context).top;
     unawaited(_maybeStartFingerprint()); // idempotente (só roda uma vez)
     final kitchen = selSlug == null ? KitchenStatus.open : ref.watch(kitchenStatusProvider(selSlug));
@@ -1230,6 +1284,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (minBelow) ...[
+                          _minOrderNotice(minOrder!, total),
+                          const SizedBox(height: 12),
+                        ],
                         _modeToggle(),
                         const SizedBox(height: 12),
                         if (!isSplit)

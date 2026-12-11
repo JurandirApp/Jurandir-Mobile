@@ -1,3 +1,4 @@
+import 'min_order.dart';
 import 'open_status.dart';
 import '../../l10n/i18n.dart';
 
@@ -24,6 +25,8 @@ class Establishment {
   final bool walletPay; // aceita Apple/Google Pay (crédito via Pagar.me)
   /// Gateway por método (pix/credit/debit/applePay/googlePay → "PAGARME", "PAGBANK"…).
   final Map<String, String> gateways;
+  /// Consumo mínimo por pedido (null = desligado) — aviso/bloqueio no cardápio.
+  final MinOrder? minOrder;
   /// Aberto AGORA pelo horário de funcionamento (servidor calcula). Servidor
   /// antigo não manda → assume aberto (comportamento anterior).
   final bool openNow;
@@ -50,6 +53,7 @@ class Establishment {
     this.cover,
     this.walletPay = false,
     this.gateways = const {},
+    this.minOrder,
     this.openNow = true,
     this.nextOpenLabel,
     this.kinds = const [],
@@ -111,6 +115,7 @@ class Establishment {
     walletPay: (j['walletPay'] as bool?) ?? false,
     gateways: ((j['gateways'] as Map?) ?? const {})
         .map((k, v) => MapEntry(k.toString(), v.toString())),
+    minOrder: MinOrder.fromJson(j['minOrder']),
     openNow: (j['openNow'] as bool?) ?? true,
     nextOpenLabel: j['nextOpenLabel'] as String?,
     kinds: [for (final k in (j['kinds'] as List?) ?? const []) k.toString()],
