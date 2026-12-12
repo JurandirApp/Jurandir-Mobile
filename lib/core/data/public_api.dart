@@ -28,7 +28,7 @@ import 'open_status.dart';
 /// (`/api/public/...`).
 class PublicApi {
   final Dio _dio;
-  const PublicApi(this._dio);
+  PublicApi(this._dio);
 
   /// JSON cru dos estabelecimentos (pro cache stale-while-revalidate).
   Future<List<Map<String, dynamic>>> establishmentsRaw() async {
