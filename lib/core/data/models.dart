@@ -1,3 +1,4 @@
+import 'min_order.dart';
 import 'open_status.dart';
 import '../../l10n/i18n.dart';
 
@@ -24,6 +25,10 @@ class Establishment {
   final bool walletPay; // aceita Apple/Google Pay (crédito via Pagar.me)
   /// Gateway por método (pix/credit/debit/applePay/googlePay → "PAGARME", "PAGBANK"…).
   final Map<String, String> gateways;
+  /// Consumo mínimo por pedido (null = desligado) — aviso/bloqueio no cardápio.
+  final MinOrder? minOrder;
+  /// Bar aceita cupom diário de parceiro (mostra "Tenho um cupom" no checkout).
+  final bool coupon;
   /// Aberto AGORA pelo horário de funcionamento (servidor calcula). Servidor
   /// antigo não manda → assume aberto (comportamento anterior).
   final bool openNow;
@@ -50,6 +55,8 @@ class Establishment {
     this.cover,
     this.walletPay = false,
     this.gateways = const {},
+    this.minOrder,
+    this.coupon = false,
     this.openNow = true,
     this.nextOpenLabel,
     this.kinds = const [],
@@ -111,6 +118,8 @@ class Establishment {
     walletPay: (j['walletPay'] as bool?) ?? false,
     gateways: ((j['gateways'] as Map?) ?? const {})
         .map((k, v) => MapEntry(k.toString(), v.toString())),
+    minOrder: MinOrder.fromJson(j['minOrder']),
+    coupon: (j['coupon'] as bool?) ?? false,
     openNow: (j['openNow'] as bool?) ?? true,
     nextOpenLabel: j['nextOpenLabel'] as String?,
     kinds: [for (final k in (j['kinds'] as List?) ?? const []) k.toString()],
@@ -177,6 +186,7 @@ class MenuItem {
   final double price;
   final double? oldPrice;
   final String category;
+  final String subcategory; // vazio em servidor/seed antigo
   final String? photoId; // seed (Unsplash)
   final String? photo; // API (URL direta)
   final List<MenuOptionGroup> groups; // adicionais/opções (vazio = sem)
@@ -194,6 +204,7 @@ class MenuItem {
     this.photoId,
     this.photo,
     required this.category,
+    this.subcategory = '',
     this.groups = const [],
     this.kitchen = false,
   });
@@ -215,6 +226,7 @@ class MenuItem {
     price: (j['price'] as num).toDouble(),
     oldPrice: j['old'] == null ? null : (j['old'] as num).toDouble(),
     category: (j['cat'] as String?) ?? '',
+    subcategory: (j['sub'] as String?) ?? '',
     photo: j['photo'] as String?,
     groups: ((j['groups'] as List?) ?? const [])
         .cast<Map<String, dynamic>>()
@@ -222,6 +234,24 @@ class MenuItem {
         .toList(),
     kitchen: j['kitchen'] == true,
   );
+}
+
+/// Uma categoria do cardápio do bar com suas subcategorias, na ordem definida no
+/// painel (vem em `categories` da API). Só as que têm item.
+class MenuCategory {
+  final String name;
+  final List<String> subs;
+
+  const MenuCategory({required this.name, this.subs = const []});
+
+  static List<MenuCategory> listFromJson(Object? j) => [
+        for (final c in (j is List ? j : const []))
+          if (c is Map && c['name'] is String)
+            MenuCategory(
+              name: c['name'] as String,
+              subs: [for (final s in (c['subs'] as List?) ?? const []) s.toString()],
+            ),
+      ];
 }
 
 /// Uma oferta da Home ("Ofertas do dia"): o item em promoção + o bar dele

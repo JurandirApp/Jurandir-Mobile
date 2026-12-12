@@ -10,7 +10,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/client_profile.dart';
+import '../../../core/data/coupon.dart';
 import '../../../core/data/kitchen.dart';
+import '../../../core/data/min_order.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/open_status.dart';
 import '../../../core/data/orders_controller.dart';
@@ -64,6 +66,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _selPay;
   bool _submitting = false;
   final _obsCtrl = TextEditingController();
+  // Cupom diário de parceiro aplicado (conferido no servidor; um por pedido).
+  AppliedCoupon? _coupon;
+  final _couponCtrl = TextEditingController();
+  bool _couponOpen = false;
+  bool _couponBusy = false;
+  bool _couponError = false;
   bool _calling = false; // cooldown do "chamar garçom"
   // Carteira (Google/Apple Pay) no débito? Só oferecido quando a carteira do
   // bar está na Tuna (os outros gateways cobram carteira só no crédito).
@@ -77,6 +85,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _obsCtrl.dispose();
+    _couponCtrl.dispose();
     super.dispose();
   }
 
@@ -149,6 +158,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<void> _pay(double grand) async {
     if (_blockedByPreview()) return;
     if (_submitting) return;
+    // Consumo mínimo no modo "bloquear": não deixa pagar abaixo do valor (todo
+    // pagamento passa por aqui — Pix, cartão, carteira e conta dividida).
+    final min = _cartEst()?.minOrder;
+    final itemsTotal = ref.read(cartProvider.notifier).total;
+    if (min != null && min.blocks(itemsTotal)) {
+      _toast(context.tr('checkout.minOrderBlocked', {'missing': money(min.missing(itemsTotal))}));
+      return;
+    }
     // Bar fechado (horário) → nem abre o pagamento; cozinha fechada com
     // comida no carrinho → avisa e não deixa seguir. Um GET /{slug} só.
     if (!await _preChargeGates() || !mounted) return;
@@ -752,6 +769,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (profile.documentDigits.isNotEmpty) 'customerDocument': profile.documentDigits,
       'clientId': profile.clientId,
       if (note.isNotEmpty) 'note': note,
+      if (_couponPct(est) > 0) 'couponCode': _coupon!.code,
       'items': [
         for (final l in lines)
           <String, dynamic>{
@@ -1042,6 +1060,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Erro ao criar o pedido: se for o `kitchenClosed` do servidor, atualiza o
   /// status da cozinha e mostra o aviso amigável. Devolve true se tratou.
   bool _handleOrderError(Object? e) {
+    // Servidor recusou pelo consumo mínimo (bar mudou o valor/modo agora há pouco).
+    if (isMinOrderError(e)) {
+      _toast(context.tr('checkout.minOrderRejected'));
+      return true;
+    }
+    // Cupom vencido/desativado entre aplicar e pagar → tira o cupom e avisa.
+    if (isCouponError(e)) {
+      setState(() => _coupon = null);
+      _toast(context.tr('checkout.couponRejected'));
+      return true;
+    }
     if (!isKitchenClosedError(e)) return false;
     final slug = _cartSlug;
     if (slug != null) ref.invalidate(menuDataProvider(slug));
@@ -1084,6 +1113,56 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  /// % do cupom aplicado NESTE bar (0 sem cupom).
+  double _couponPct(Establishment est) =>
+      _coupon != null && _coupon!.establishmentId == est.id ? _coupon!.pct : 0;
+
+  /// Totais com o cupom: desconto só no consumo; as taxas saem do valor com
+  /// desconto (mesma conta do servidor — lib/domain/coupon.ts).
+  ({double discount, double serviceFee, double platformFee, double total}) _totalsFor(
+      Establishment est, double subtotal) {
+    final discount = couponDiscount(subtotal, _couponPct(est));
+    final t = orderTotals(
+        ((subtotal - discount) * 100).round() / 100, est.platformFeePct.toDouble(), est.serviceFeePct.toDouble());
+    return (discount: discount, serviceFee: t.serviceFee, platformFee: t.platformFee, total: t.total);
+  }
+
+  /// Aviso de consumo mínimo no checkout: vermelho quando bloqueia (explica o
+  /// botão desativado), laranja quando só avisa.
+  Widget _minOrderNotice(MinOrder min, double itemsTotal) {
+    final blocked = min.blocks(itemsTotal);
+    final fg = blocked ? const Color(0xFFB91C1C) : const Color(0xFF9A3412);
+    final missing = money(min.missing(itemsTotal));
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: blocked ? const Color(0xFFFEF2F2) : const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(blocked ? Symbols.block : Symbols.info, size: 20, color: fg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(min.text(money), style: AppText.body(size: 13, weight: FontWeight.w700, color: fg)),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr(blocked ? 'checkout.minOrderBlocked' : 'checkout.minOrderWarn', {'missing': missing}),
+                  style: AppText.body(size: 12, weight: FontWeight.w600, color: fg.withValues(alpha: 0.85)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -1118,7 +1197,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // Taxas REAIS do bar (vêm da API; fallback 8%/10% no seed) — MESMA conta do
     // servidor (a comissão incide sobre itens + taxa do bar), pra o total da
     // tela ser o cobrado.
-    final totals = orderTotals(total, est.platformFeePct.toDouble(), est.serviceFeePct.toDouble());
+    final totals = _totalsFor(est, total);
     final fee = totals.platformFee;
     final estFee = totals.serviceFee;
     final grand = totals.total;
@@ -1135,7 +1214,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final closed = !openStatus.openNow;
     // Modo visualização: tudo de pagamento fica apagado (só navegação).
     final preview = ref.watch(previewModeProvider);
-    final canPay = !preview && (isSplit ? splitBuilt is SplitOk : _selPay != null);
+    // Consumo mínimo (base = itens): "block" trava o pagamento; "warn" só avisa.
+    final minOrder = est.minOrder;
+    final minBelow = minOrder?.below(total) ?? false;
+    final minBlocked = minOrder?.blocks(total) ?? false;
+    final canPay = !preview && !minBlocked && (isSplit ? splitBuilt is SplitOk : _selPay != null);
     final topSafe = MediaQuery.paddingOf(context).top;
     unawaited(_maybeStartFingerprint()); // idempotente (só roda uma vez)
     final kitchen = selSlug == null ? KitchenStatus.open : ref.watch(kitchenStatusProvider(selSlug));
@@ -1203,7 +1286,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   _kitchenWarning(kitchen, kitchenBlocked),
                   const SizedBox(height: 14),
                 ],
-                _summary(ctrl.lines, est, total, fee, estFee, grand),
+                _summary(ctrl.lines, est, total, fee, estFee, grand, discount: totals.discount),
+                if (est.coupon && !preview) ...[
+                  const SizedBox(height: 12),
+                  _couponField(est),
+                ],
                 const SizedBox(height: 18),
                 Row(
                   children: [
@@ -1230,6 +1317,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (minBelow) ...[
+                          _minOrderNotice(minOrder!, total),
+                          const SizedBox(height: 12),
+                        ],
                         _modeToggle(),
                         const SizedBox(height: 12),
                         if (!isSplit)
@@ -1385,7 +1476,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     boxShadow: const [BoxShadow(color: AppColors.ink, offset: Offset(4, 4))],
   );
 
-  Widget _summary(List<CartLine> cartLines, dynamic est, double total, double fee, double estFee, double grand) {
+  Widget _summary(List<CartLine> cartLines, dynamic est, double total, double fee, double estFee, double grand,
+      {double discount = 0}) {
     final ctrl = ref.read(cartProvider.notifier);
 
     return Container(
@@ -1465,6 +1557,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Column(
               children: [
                 _sumRow(context.tr('checkout.subtotal'), money(total)),
+                if (discount > 0 && _coupon != null) ...[
+                  const SizedBox(height: 5),
+                  _sumRow(
+                    context.tr('checkout.couponLine', {'partner': _coupon!.partner, 'pct': _pctLabel(_coupon!.pct)}),
+                    '− ${money(discount)}',
+                  ),
+                ],
                 const SizedBox(height: 5),
                 _sumRow(context.tr('checkout.jurandirFee'), money(fee)),
                 const SizedBox(height: 5),
@@ -1510,6 +1609,134 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [Text(label, style: s), Text(value, style: s)],
+    );
+  }
+
+  String _pctLabel(double pct) =>
+      pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct.toStringAsFixed(2).replaceAll('.', ',');
+
+  Future<void> _applyCoupon(Establishment est) async {
+    final code = _couponCtrl.text.trim();
+    if (code.isEmpty || _couponBusy) return;
+    setState(() {
+      _couponBusy = true;
+      _couponError = false;
+    });
+    AppliedCoupon? c;
+    try {
+      c = await ref.read(publicApiProvider).checkCoupon(est.id, code);
+    } catch (_) {
+      c = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _couponBusy = false;
+      _coupon = c;
+      _couponError = c == null;
+      if (c != null) _couponCtrl.clear();
+    });
+  }
+
+  /// "Tenho um cupom": cupom diário de parceiro (só quando o bar liga).
+  Widget _couponField(Establishment est) {
+    final c = _coupon != null && _coupon!.establishmentId == est.id ? _coupon : null;
+    if (c != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FDF4),
+          border: Border.all(color: const Color(0xFFBBF7D0), width: 2),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Symbols.sell, size: 17, color: Color(0xFF15803D)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr('checkout.couponApplied', {'partner': c.partner, 'pct': _pctLabel(c.pct)}),
+                style: AppText.body(size: 13, weight: FontWeight.w600, color: const Color(0xFF166534)),
+              ),
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _coupon = null),
+              child: Text(
+                context.tr('checkout.couponRemove'),
+                style: AppText.body(size: 12, weight: FontWeight.w700, color: const Color(0xFF166534))
+                    .copyWith(decoration: TextDecoration.underline),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!_couponOpen) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _couponOpen = true),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Symbols.sell, size: 16, color: AppColors.coralDeep),
+            const SizedBox(width: 6),
+            Text(context.tr('checkout.couponHave'),
+                style: AppText.body(size: 13, weight: FontWeight.w700, color: AppColors.coralDeep)),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: _brutal,
+                child: TextField(
+                  controller: _couponCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  maxLength: 30,
+                  onSubmitted: (_) => _applyCoupon(est),
+                  onChanged: (_) {
+                    if (_couponError) setState(() => _couponError = false);
+                  },
+                  style: AppText.body(size: 14, weight: FontWeight.w700),
+                  decoration: InputDecoration(
+                    hintText: context.tr('checkout.couponPlaceholder'),
+                    hintStyle: AppText.body(size: 13, weight: FontWeight.w500, color: AppColors.inkA(0.4)),
+                    border: InputBorder.none,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 46,
+              child: FilledButton(
+                onPressed: _couponBusy ? null : () => _applyCoupon(est),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(context.tr(_couponBusy ? 'checkout.couponChecking' : 'checkout.couponApply')),
+              ),
+            ),
+          ],
+        ),
+        if (_couponError)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              context.tr('checkout.couponInvalid'),
+              style: AppText.body(size: 12, weight: FontWeight.w600, color: const Color(0xFFDC2626)),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1822,7 +2049,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final lines = ref.read(cartProvider.notifier).lines;
     if (est == null || lines.isEmpty) return;
     final subtotal = ref.read(cartProvider.notifier).total;
-    final grand = orderTotals(subtotal, est.platformFeePct.toDouble(), est.serviceFeePct.toDouble()).total;
+    final grand = _totalsFor(est, subtotal).total;
     final units = _splitUnits();
     final built = buildSplitPayment(_currentSplitDraft(grand, units), units, grand, subtotal);
     if (built is! SplitOk) return; // o botão só libera com a divisão válida

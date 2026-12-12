@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/alert/kitchen_reminder.dart';
 import '../../../core/data/kitchen.dart';
+import '../../../core/data/min_order.dart';
 import '../../../core/data/models.dart';
 import '../../../core/data/public_api.dart';
 import '../../../core/data/seed_data.dart'; // só o slug padrão (kDemoSlug)
@@ -21,6 +22,7 @@ import '../../cart/cart_controller.dart';
 import '../../shell/client_mode.dart';
 import '../../../l10n/i18n.dart';
 import '../menu_search.dart';
+import '../menu_sections.dart';
 import 'item_sheet.dart';
 
 /// Cardápio: header do estabelecimento, barra de categorias fixa (sticky),
@@ -87,11 +89,14 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     // Aberto agora? Status fresco do servidor (GET /{slug}); sem ele, o da lista.
     final openStatus = ref.watch(barOpenStatusProvider(slug)).asData?.value ?? est.openStatus;
     final barClosed = !openStatus.openNow;
-    final cats = <String>[_all, ...{for (final m in menu) m.category}];
+    // Categorias na ordem do bar (painel); itens já vêm A-Z dentro de cada subcategoria.
+    final cats = <String>[_all, ...menuCategoryNames(ref.watch(menuCategoriesProvider(slug)), menu)];
     final searching = _query.trim().isNotEmpty;
     final items = searching
         ? searchMenu(menu, _query)
         : (_cat == _all ? menu : menu.where((m) => m.category == _cat).toList());
+    // Títulos de subcategoria entre os itens (na busca, lista corrida).
+    final entries = searching ? <Object>[...items] : menuEntries(items, withCategory: _cat == _all);
     // Aviso no topo só se a cozinha fechada afeta algo deste cardápio.
     final showKitchenBanner = !searching && kitchenBlockedItems(menu, kitchen).isNotEmpty;
     // Cozinha aberta mas fechando em ≤ 30 min (e o cardápio tem comida).
@@ -120,6 +125,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 const SliverToBoxAdapter(child: BackToPanelBar()),
                 if (openStatus.closedLabel != null)
                   SliverToBoxAdapter(child: _closedBanner(openStatus.closedLabel!)),
+                // Consumo mínimo do bar (painel) — sempre visível no topo.
+                if (est.minOrder != null) SliverToBoxAdapter(child: _minOrderBanner(est.minOrder!)),
                 if (kitchenClosingMin != null)
                   SliverToBoxAdapter(child: _kitchenClosingBanner(kitchenClosingMin)),
                 SliverPersistentHeader(
@@ -180,14 +187,16 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                             ),
                           )
                         : SliverList.separated(
-                            itemCount: items.length + (showKitchenBanner ? 1 : 0),
+                            itemCount: entries.length + (showKitchenBanner ? 1 : 0),
                             separatorBuilder: (_, _) => const SizedBox(height: 10),
                             itemBuilder: (_, i) {
                               if (showKitchenBanner) {
                                 if (i == 0) return _kitchenBanner(kitchen);
                                 i--;
                               }
-                              final m = items[i];
+                              final e = entries[i];
+                              if (e is MenuSectionHeader) return _sectionHeader(e.label, first: i == 0);
+                              final m = e as MenuItem;
                               final row = _itemRow(m, ctrl.qtyOfItem(m.id), ctrl, slug,
                                   blocked: itemBlockedByKitchen(m, kitchen), kitchen: kitchen);
                               // Bar fechado → cardápio "apagado" (ainda dá pra pedir).
@@ -271,6 +280,41 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   /// Aviso de bar fechado (horário de funcionamento). Forte de propósito: o
   /// cardápio continua visível (apagado) e dá pra pedir com confirmação no
   /// checkout — o aviso não pode deixar dúvida.
+  /// Título de seção (subcategoria) entre os itens do cardápio.
+  Widget _sectionHeader(String label, {required bool first}) {
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 2 : 12),
+      child: Text(label.toUpperCase(),
+          style: AppText.body(size: 12, weight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.inkA(0.55))),
+    );
+  }
+
+  /// Aviso de consumo mínimo (texto do painel, com o valor formatado).
+  Widget _minOrderBanner(MinOrder min) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7ED),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDBA74), width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Symbols.info, size: 20, color: Color(0xFF9A3412)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(min.text(money),
+                  style: AppText.body(size: 13, weight: FontWeight.w700, color: const Color(0xFF9A3412))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _closedBanner(String label) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
