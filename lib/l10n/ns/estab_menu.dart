@@ -4,6 +4,7 @@ import '../i18n.dart';
 const estabMenuStrings = I18nNamespace(
   'estabMenu',
   pt: {
+    'pickCategory': 'Escolha a categoria e a subcategoria da lista do cardápio.',
     'sortLabel': 'Ordenar itens',
     'sortDefault': 'Cadastro',
     'sortAz': 'A-Z',
@@ -69,6 +70,7 @@ const estabMenuStrings = I18nNamespace(
     'addonName': 'adicional: {name}',
   },
   en: {
+    'pickCategory': 'Choose the category and subcategory from the menu list.',
     'sortLabel': 'Sort items',
     'sortDefault': 'Added',
     'sortAz': 'A-Z',
@@ -134,6 +136,7 @@ const estabMenuStrings = I18nNamespace(
     'addonName': 'add-on: {name}',
   },
   es: {
+    'pickCategory': 'Elige la categoría y la subcategoría de la lista del menú.',
     'sortLabel': 'Ordenar ítems',
     'sortDefault': 'Registro',
     'sortAz': 'A-Z',

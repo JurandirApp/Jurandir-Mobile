@@ -602,12 +602,17 @@ class PublicApi {
     }
   }
 
-  /// Cardápio real do estabelecimento logado.
+  /// Categorias do bar vindas na ÚLTIMA leitura do cardápio do estabelecimento
+  /// (mesma resposta de [establishmentMenu] — evita uma segunda requisição).
+  List<MenuCategory> lastEstablishmentCategories = const [];
+
+  /// Cardápio real do estabelecimento logado (e guarda as categorias do bar).
   Future<List<PanelMenuItem>> establishmentMenu(String token) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/establishment/menu',
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
+    lastEstablishmentCategories = MenuCategory.listFromJson(res.data!['categories']);
     return ((res.data!['items'] as List?) ?? const [])
         .cast<Map<String, dynamic>>()
         .map(PanelMenuItem.fromJson)
@@ -1261,6 +1266,12 @@ final menuProvider = FutureProvider.family<List<MenuItem>, String>((ref, slug) a
   return (await ref.watch(menuDataProvider(slug).future)).items;
 });
 
+/// Categorias do bar (ordem do painel) — da mesma resposta do cardápio. Mantém
+/// as anteriores durante a recarga (`.value`).
+final menuCategoriesProvider = Provider.family<List<MenuCategory>, String>((ref, slug) {
+  return ref.watch(menuDataProvider(slug)).value?.categories ?? const [];
+});
+
 /// Situação da cozinha do bar. Enquanto carrega/erro: aberta (o servidor é
 /// quem barra de verdade).
 final kitchenStatusProvider = Provider.family<KitchenStatus, String>((ref, slug) {
@@ -1322,6 +1333,13 @@ final establishmentMenuProvider = FutureProvider<List<PanelMenuItem>>((ref) asyn
   final token = ref.watch(authProvider).token;
   if (token == null) return const <PanelMenuItem>[];
   return ref.watch(publicApiProvider).establishmentMenu(token);
+});
+
+/// Categorias/subcategorias do bar (ordem do painel), da mesma leitura do
+/// cardápio: recalcula sempre que [establishmentMenuProvider] recarrega.
+final establishmentCategoriesProvider = Provider<List<MenuCategory>>((ref) {
+  ref.watch(establishmentMenuProvider);
+  return ref.read(publicApiProvider).lastEstablishmentCategories;
 });
 
 /// Estado fiscal do estabelecimento logado (modo/ambiente + notas). Vazio sem token.

@@ -55,6 +55,10 @@ class KitchenStatus {
 /// de `GET /api/public/{slug}` — uma requisição só alimenta os dois avisos).
 class MenuData {
   final List<MenuItem> items;
+
+  /// Categorias do bar (ordem do painel), só as que têm item. Vazio = servidor
+  /// antigo (o app monta pela ordem dos itens).
+  final List<MenuCategory> categories;
   final KitchenStatus kitchen;
 
   /// Bar aberto agora (`est.openNow`/`nextOpenLabel`). Sem campos = aberto.
@@ -65,6 +69,7 @@ class MenuData {
 
   const MenuData({
     required this.items,
+    this.categories = const [],
     this.kitchen = KitchenStatus.open,
     this.open = const BarOpenStatus(),
     this.estName,
@@ -77,6 +82,7 @@ class MenuData {
           .cast<Map<String, dynamic>>()
           .map(MenuItem.fromJson)
           .toList(),
+      categories: MenuCategory.listFromJson(j['categories']),
       kitchen: KitchenStatus.fromEst(est),
       open: BarOpenStatus.fromJson(est is Map<String, dynamic> ? est : null),
       estName: est is Map && est['name'] is String ? est['name'] as String : null,

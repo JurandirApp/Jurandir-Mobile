@@ -182,6 +182,7 @@ class MenuItem {
   final double price;
   final double? oldPrice;
   final String category;
+  final String subcategory; // vazio em servidor/seed antigo
   final String? photoId; // seed (Unsplash)
   final String? photo; // API (URL direta)
   final List<MenuOptionGroup> groups; // adicionais/opções (vazio = sem)
@@ -199,6 +200,7 @@ class MenuItem {
     this.photoId,
     this.photo,
     required this.category,
+    this.subcategory = '',
     this.groups = const [],
     this.kitchen = false,
   });
@@ -220,6 +222,7 @@ class MenuItem {
     price: (j['price'] as num).toDouble(),
     oldPrice: j['old'] == null ? null : (j['old'] as num).toDouble(),
     category: (j['cat'] as String?) ?? '',
+    subcategory: (j['sub'] as String?) ?? '',
     photo: j['photo'] as String?,
     groups: ((j['groups'] as List?) ?? const [])
         .cast<Map<String, dynamic>>()
@@ -227,6 +230,24 @@ class MenuItem {
         .toList(),
     kitchen: j['kitchen'] == true,
   );
+}
+
+/// Uma categoria do cardápio do bar com suas subcategorias, na ordem definida no
+/// painel (vem em `categories` da API). Só as que têm item.
+class MenuCategory {
+  final String name;
+  final List<String> subs;
+
+  const MenuCategory({required this.name, this.subs = const []});
+
+  static List<MenuCategory> listFromJson(Object? j) => [
+        for (final c in (j is List ? j : const []))
+          if (c is Map && c['name'] is String)
+            MenuCategory(
+              name: c['name'] as String,
+              subs: [for (final s in (c['subs'] as List?) ?? const []) s.toString()],
+            ),
+      ];
 }
 
 /// Uma oferta da Home ("Ofertas do dia"): o item em promoção + o bar dele
