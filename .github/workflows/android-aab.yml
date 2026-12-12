@@ -1,0 +1,104 @@
+# Gera o .aab assinado (Google Play) na nuvem — mesmo gatilho do TestFlight:
+# mudou a versão no pubspec.yaml na master → builda. Também dá pra rodar na mão
+# (Actions → "Android - AAB (Google Play)" → Run workflow).
+#
+# O .aab sai como artefato do run ("app-release-aab"); o upload pro Play Console
+# é manual (Produção / Teste interno → Criar versão → enviar o .aab).
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   o upload-keystore.jks em base64
+#                             (PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("upload-keystore.jks")) | Set-Clipboard)
+#   ANDROID_KEYSTORE_PASSWORD storePassword do android/key.properties
+#   ANDROID_KEY_ALIAS         keyAlias do android/key.properties
+#   ANDROID_KEY_PASSWORD      keyPassword do android/key.properties
+# Sem eles o build PARA (não gera .aab com a chave de debug, que o Play recusa).
+
+name: Android - AAB (Google Play)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - pubspec.yaml
+      - .github/workflows/android-aab.yml
+
+concurrency:
+  group: android-aab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Confere os segredos da assinatura
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$KS_PASS" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltam segredos do repositório:$missing (ver o topo deste arquivo)."
+            exit 1
+          fi
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.0
+          cache: true
+
+      - name: Keystore + key.properties
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KS_PASS"
+            echo "keyPassword=$KEY_PASS"
+            echo "keyAlias=$ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
+
+      - name: Flutter packages
+        run: flutter pub get
+
+      - name: Testes
+        run: flutter test
+
+      - name: Build appbundle (release)
+        run: flutter build appbundle --release --dart-define-from-file=dart_defines.prod.json
+
+      - name: Versão gerada
+        run: grep '^version:' pubspec.yaml
+
+      - name: Artefato (.aab)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Limpa a chave
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
