@@ -27,6 +27,8 @@ class Establishment {
   final Map<String, String> gateways;
   /// Consumo mínimo por pedido (null = desligado) — aviso/bloqueio no cardápio.
   final MinOrder? minOrder;
+  /// Bar aceita cupom diário de parceiro (mostra "Tenho um cupom" no checkout).
+  final bool coupon;
   /// Aberto AGORA pelo horário de funcionamento (servidor calcula). Servidor
   /// antigo não manda → assume aberto (comportamento anterior).
   final bool openNow;
@@ -54,6 +56,7 @@ class Establishment {
     this.walletPay = false,
     this.gateways = const {},
     this.minOrder,
+    this.coupon = false,
     this.openNow = true,
     this.nextOpenLabel,
     this.kinds = const [],
@@ -116,6 +119,7 @@ class Establishment {
     gateways: ((j['gateways'] as Map?) ?? const {})
         .map((k, v) => MapEntry(k.toString(), v.toString())),
     minOrder: MinOrder.fromJson(j['minOrder']),
+    coupon: (j['coupon'] as bool?) ?? false,
     openNow: (j['openNow'] as bool?) ?? true,
     nextOpenLabel: j['nextOpenLabel'] as String?,
     kinds: [for (final k in (j['kinds'] as List?) ?? const []) k.toString()],

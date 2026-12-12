@@ -13,6 +13,7 @@ import '../../features/waiter/data/waiter_models.dart';
 import '../pickup.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
+import 'coupon.dart';
 import '../payments/threeds.dart';
 import '../payments/tuna_fingerprint.dart';
 import '../../features/estab/fiscal/invoice_report.dart';
@@ -123,6 +124,16 @@ class PublicApi {
 
   Future<List<Offer>> offers() async =>
       (await offersRaw()).map(Offer.fromJson).toList();
+
+  /// Confere o cupom de parceiro (POST /coupon). Null = inválido/vencido.
+  Future<AppliedCoupon?> checkCoupon(String establishmentId, String code) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/coupon',
+      data: {'establishmentId': establishmentId, 'code': code},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    return AppliedCoupon.fromJson(establishmentId, res.data);
+  }
 
   /// Cria um pedido real (POST /orders). Devolve o pedido já no formato do app.
   /// Bar fechado (erro `closed` do servidor) → lança [BarClosedException].
