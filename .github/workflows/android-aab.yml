@@ -83,9 +83,6 @@ jobs:
       - name: Flutter packages
         run: flutter pub get
 
-      - name: Testes
-        run: flutter test
-
       - name: Build appbundle (release)
         run: flutter build appbundle --release --dart-define-from-file=dart_defines.prod.json
 

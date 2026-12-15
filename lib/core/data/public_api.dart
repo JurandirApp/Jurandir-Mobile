@@ -24,6 +24,10 @@ import 'payment_routing.dart';
 import 'onboarding_controller.dart';
 import 'open_status.dart';
 
+/// Categorias do bar vindas na ÚLTIMA leitura do cardápio do estabelecimento
+/// (fica fora da classe: [PublicApi] tem construtor const e não guarda estado).
+List<MenuCategory> _lastEstablishmentCategories = const [];
+
 /// Camada de API pública — dados reais do Neon via backend Next.js
 /// (`/api/public/...`).
 class PublicApi {
@@ -615,7 +619,7 @@ class PublicApi {
 
   /// Categorias do bar vindas na ÚLTIMA leitura do cardápio do estabelecimento
   /// (mesma resposta de [establishmentMenu] — evita uma segunda requisição).
-  List<MenuCategory> lastEstablishmentCategories = const [];
+  List<MenuCategory> get lastEstablishmentCategories => _lastEstablishmentCategories;
 
   /// Cardápio real do estabelecimento logado (e guarda as categorias do bar).
   Future<List<PanelMenuItem>> establishmentMenu(String token) async {
@@ -623,7 +627,7 @@ class PublicApi {
       '/establishment/menu',
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
-    lastEstablishmentCategories = MenuCategory.listFromJson(res.data!['categories']);
+    _lastEstablishmentCategories = MenuCategory.listFromJson(res.data!['categories']);
     return ((res.data!['items'] as List?) ?? const [])
         .cast<Map<String, dynamic>>()
         .map(PanelMenuItem.fromJson)
